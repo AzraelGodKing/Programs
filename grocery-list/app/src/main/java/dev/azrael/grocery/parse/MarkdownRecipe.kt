@@ -86,7 +86,7 @@ object MarkdownRecipe {
     }
 
     /** Removes inline Markdown: images, links, bold and italic markers, inline code. */
-    fun inline(s: String): String {
+    private fun inline(s: String): String {
         var t = s.replace(image, "")
         t = t.replace(wikiLink) { m -> m.groupValues[2].ifEmpty { m.groupValues[1] } }
         t = t.replace(link) { m ->
