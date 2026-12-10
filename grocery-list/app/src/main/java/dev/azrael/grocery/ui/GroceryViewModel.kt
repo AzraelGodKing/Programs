@@ -88,7 +88,6 @@ class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLay
     fun saveRecipe(title: String, servings: Int, text: String) = launch { repo.saveRecipe(title, servings, text) }
     fun updateRecipe(recipe: Recipe) = launch { repo.updateRecipe(recipe) }
     fun deleteRecipe(recipe: Recipe) = launch { repo.deleteRecipe(recipe) }
-    fun restoreRecipe(recipe: Recipe) = launch { repo.restoreRecipe(recipe) }
 
     /** Adds Markdown recipe notes (file name to text); [onDone] gets how many were new. */
     fun importMarkdown(files: List<Pair<String, String>>, onDone: (added: Int, skipped: Int) -> Unit) = launch {
