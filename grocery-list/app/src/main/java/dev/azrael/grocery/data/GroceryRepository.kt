@@ -149,7 +149,6 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
         mealPlanDao.deleteForRecipe(recipe.id)
         recipeDao.delete(recipe)
     }
-    suspend fun restoreRecipe(recipe: Recipe) { recipeDao.insert(recipe) }
 
     /**
      * Saves imported recipes, each with a DASH check line at the top. One whose title is already
