@@ -39,7 +39,7 @@ export const SKILLS = [
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_BUY_BUDGET = 27;
-export const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 
 export const ALIGNMENTS = [
   ["", "No alignment yet"],
@@ -360,7 +360,7 @@ export function findBackground(id) {
   return BACKGROUNDS.find((background) => background.id === id) || null;
 }
 
-export function findLineage(race, id) {
+function findLineage(race, id) {
   if (!race) return null;
   return race.lineages.find((lineage) => lineage.id === id) || null;
 }

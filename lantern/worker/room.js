@@ -139,13 +139,13 @@ function cleanTalk(payload) {
   return message;
 }
 
-export const TALK_KINDS = ["ic", "ooc", "emote", "read"];
+const TALK_KINDS = ["ic", "ooc", "emote", "read"];
 export const REACTIONS = ["👍", "😂", "😮", "💀", "❤️", "🎲"];
 const BOARD_LIST_CAP = 60;
 const HELP_MS = 10 * 60 * 1000;
 const XCARD_MS = 30 * 60 * 1000;
 
-export function blankBoard() {
+function blankBoard() {
   return {
     notes: { text: "", by: "", at: 0 },
     glossary: [],
@@ -169,7 +169,7 @@ export function blankBoard() {
   };
 }
 
-export const CHAT_MODES = ["open", "slow", "muted"];
+const CHAT_MODES = ["open", "slow", "muted"];
 
 function cleanList(value, cap, max) {
   return (Array.isArray(value) ? value : String(value || "").split(/\n|,/))
@@ -178,14 +178,14 @@ function cleanList(value, cap, max) {
     .slice(0, cap);
 }
 
-export const GIFT_KINDS = ["item", "coin", "inspiration", "xp", "identify"];
+const GIFT_KINDS = ["item", "coin", "inspiration", "xp", "identify"];
 const GIFT_CAP = 40;
 const HANDOUT_CAP = 12;
-export const HANDOUT_IMAGE_CHARS = 120_000;
+const HANDOUT_IMAGE_CHARS = 120_000;
 const MAP_IMAGE_CHARS = 280_000;
 
 /** What one viewer may see of the board. Hidden quests and glossary entries, and other people's gifts and handouts, stay with the DM. */
-export function boardFor(board, who) {
+function boardFor(board, who) {
   if (who.role === "dm") return board;
   if (who.role === "watch") {
     // A spectator reads the public board: no party notes, stash, handouts, or anything addressed to one seat.
@@ -250,7 +250,7 @@ function cleanAsk(value, name) {
 }
 
 /** A player sees only their own deal at the counter. */
-export function shopFor(shop, who) {
+function shopFor(shop, who) {
   if (!shop || typeof shop !== "object" || !shop.deals || who.role === "dm") return shop;
   const deal = shop.deals[who.name];
   const { deals, ...rest } = shop;

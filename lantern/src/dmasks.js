@@ -58,7 +58,7 @@ function saveAsks() {
   write(askKey(), asks.slice(-ASK_CAP));
 }
 
-export function loadPresets() {
+function loadPresets() {
   const list = read(PRESET_KEY, []);
   return (Array.isArray(list) ? list : [])
     .filter((item) => typeof item?.ask === "string" && item.ask.trim())
@@ -176,7 +176,7 @@ function paintAgainst() {
 }
 
 /** Passive scores for every seat, against an optional DC. */
-export function passiveRows(players, dc) {
+function passiveRows(players, dc) {
   return (players || []).map((player) => {
     const character = cleanCharacter(normalize(player.snapshot).character);
     if (!character.touched) return null;

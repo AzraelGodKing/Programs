@@ -64,7 +64,7 @@ function loadLog() {
   }
 }
 
-export function noteRoll(text, kind = "roll") {
+function noteRoll(text, kind = "roll") {
   log.push({ at: Date.now(), text: String(text).slice(0, 300), kind });
   log = log.slice(-LOG_CAP);
   try { localStorage.setItem(logKey(), JSON.stringify(log)); } catch { /* the log still shows on this page */ }
@@ -96,7 +96,7 @@ function seatCharacter(person) {
 }
 
 /** A save or check bonus for any row: the seat's own sheet, or the monster's modifiers. */
-export function rowBonus(person, ability, save = true) {
+function rowBonus(person, ability, save = true) {
   const character = seatCharacter(person);
   const label = ABILITIES.find((item) => item.id === ability)?.label;
   if (character && label) return askBonus(character, `${label} ${save ? "save" : "check"}`)?.bonus ?? 0;

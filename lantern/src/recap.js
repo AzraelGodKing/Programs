@@ -1,7 +1,7 @@
 // The end-of-session post for Discord: a recap and when the table meets next.
 // The room rules build and send it, and the DM screen drafts the words.
 
-export const RECAP_LENGTH = 3500;
+const RECAP_LENGTH = 3500;
 const WEBHOOK = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d{5,25}\/[A-Za-z0-9_-]{20,200}$/;
 
 /** Only a Discord webhook address, so the table never posts anywhere else. */

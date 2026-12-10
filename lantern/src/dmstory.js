@@ -30,7 +30,7 @@ function h(tag, props = {}, children = []) {
 const uid = () => crypto.randomUUID();
 const clip = (value, max) => String(value ?? "").trim().slice(0, max);
 
-export function blankStory() {
+function blankStory() {
   return { boxes: [], npcs: [], scenes: [], stopAt: "", encounters: [], sets: [] };
 }
 
@@ -89,7 +89,7 @@ function loadStory() {
   }
 }
 
-export function saveStory() {
+function saveStory() {
   try { localStorage.setItem(STORY_KEY, JSON.stringify(story)); } catch { /* kept for this page */ }
 }
 

@@ -15,7 +15,7 @@ async function pdfjs() {
   return loading;
 }
 
-export const PDF_BYTES = 25 * 1024 * 1024;
+const PDF_BYTES = 25 * 1024 * 1024;
 
 /** Returns { lines, fields, pages }. Lines are in reading order. Fields come from a fillable form. */
 export async function readPdf(file) {
