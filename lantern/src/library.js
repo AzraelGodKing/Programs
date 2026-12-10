@@ -6,10 +6,10 @@ import { ABILITY_IDS, CLASSES, RACES, BACKGROUNDS, ALIGNMENTS, cleanCharacter, r
 import { BASE_LIST } from "./catalog.js";
 import { CR_XP } from "./encounter.js";
 
-export const LIBRARY_VERSION = 1;
-export const MONSTER_CAP = 200;
-export const SPELL_CAP = 400;
-export const ITEM_CAP = 200;
+const LIBRARY_VERSION = 1;
+const MONSTER_CAP = 200;
+const SPELL_CAP = 400;
+const ITEM_CAP = 200;
 
 const SIZES = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"];
 const SCHOOLS = ["abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"];
@@ -49,7 +49,7 @@ function cleanEntries(list, cap = 30) {
 
 // --- Formats -----------------------------------------------------------------
 
-export function crXp(cr) {
+function crXp(cr) {
   const key = String(cr || "").trim();
   const row = CR_XP.find(([value]) => value === key);
   return row ? row[1] : null;

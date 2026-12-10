@@ -1,7 +1,7 @@
 // The battle map as plain data: a grid, a fog layer, and tokens. The room
 // rules and every screen use this module, so the map means the same everywhere.
 
-export const MAP_SIDE = 40;
+const MAP_SIDE = 40;
 export const TOKEN_CAP = 60;
 export const TOKEN_KINDS = ["pc", "foe", "ally", "thing"];
 const KIND_COLOR = { pc: "#6ca0dc", foe: "#d1603d", ally: "#7fb069", thing: "#e5c07b" };
@@ -21,7 +21,7 @@ export function blankMap() {
 }
 
 /** The fog as one character per cell, row by row: "1" is hidden. */
-export function cleanFog(value, cols, rows) {
+function cleanFog(value, cols, rows) {
   const size = cols * rows;
   const raw = typeof value === "string" ? value.replace(/[^01]/g, "0") : "";
   return raw.slice(0, size).padEnd(size, "0");

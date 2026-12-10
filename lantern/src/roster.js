@@ -4,7 +4,7 @@
 import { cleanCharacter, sheetTitle } from "./character.js";
 import { normalizeCode } from "./table.js";
 
-export const ROSTER_KEY = "lantern.roster.v1";
+const ROSTER_KEY = "lantern.roster.v1";
 
 function asArray(value) {
   return Array.isArray(value) ? value : [];

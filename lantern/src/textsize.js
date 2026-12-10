@@ -4,7 +4,7 @@ const KEY = "lantern.textsize";
 export const SIZES = ["normal", "large", "larger"];
 const LABEL = { normal: "Text: normal", large: "Text: large", larger: "Text: larger" };
 
-export function loadSize() {
+function loadSize() {
   try {
     const value = localStorage.getItem(KEY);
     return SIZES.includes(value) ? value : "normal";
@@ -17,7 +17,7 @@ export function nextSize(size) {
   return SIZES[(SIZES.indexOf(size) + 1) % SIZES.length];
 }
 
-export function applySize(size, button) {
+function applySize(size, button) {
   document.documentElement.dataset.textsize = size;
   if (button) {
     button.textContent = LABEL[size];
