@@ -4,8 +4,8 @@ import { LIGHTS } from "./lights.js";
 import { KINDS } from "./oracle.js";
 import { cleanDeath } from "./order.js";
 
-export const KEY = "lantern.v1";
-export const SAVE_VERSION = 1;
+const KEY = "lantern.v1";
+const SAVE_VERSION = 1;
 export const SAVE_BYTES = 300_000;
 
 export const HISTORY_CAP = 50;

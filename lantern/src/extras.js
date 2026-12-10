@@ -9,7 +9,7 @@ import { MARKS } from "./marks.js";
 const SIDES = new Set(STANDARD_SIDES);
 const RESETS = new Set(["short", "long"]);
 export const MACRO_CAP = 12;
-export const RESOURCE_CAP = 10;
+const RESOURCE_CAP = 10;
 export const TRINKET_CAP = 20;
 export const ATTUNE_CAP = 3;
 export const PORTRAIT_CHARS = 24_000;
@@ -123,7 +123,7 @@ function cleanSlots(value) {
   });
 }
 
-export const SPELLBOOK_CAP = 40;
+const SPELLBOOK_CAP = 40;
 const SCHOOLS = ["abjuration", "conjuration", "divination", "enchantment", "evocation", "illusion", "necromancy", "transmutation"];
 
 /** The spells a character knows, in the same shape as a library spell, with shorter text. */
@@ -392,7 +392,7 @@ export function restExtras(extras, kind, classId = "") {
 }
 
 // Weights in pounds from the 2014 equipment tables. Mounts, vehicles, services, and trade goods are left out.
-export const WEIGHTS = {
+const WEIGHTS = {
   club: 2, dagger: 1, greatclub: 10, handaxe: 2, javelin: 2, "light-hammer": 2, mace: 4, quarterstaff: 4, sickle: 2,
   spear: 3, "light-crossbow": 5, dart: 0.25, shortbow: 2, sling: 0, battleaxe: 4, flail: 2, glaive: 6, greataxe: 7,
   greatsword: 6, halberd: 6, lance: 6, longsword: 3, maul: 10, morningstar: 4, pike: 18, rapier: 2, scimitar: 3,

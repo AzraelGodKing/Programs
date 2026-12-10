@@ -7,7 +7,7 @@ function modSuffix(modifier) {
   return modifier > 0 ? ` + ${modifier}` : ` − ${Math.abs(modifier)}`;
 }
 
-export function rollDie(sides, rng) {
+function rollDie(sides, rng) {
   return 1 + Math.floor(rng() * sides);
 }
 

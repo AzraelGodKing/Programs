@@ -20,7 +20,7 @@ function h(tag, props = {}, children = []) {
 }
 
 /** What the DM needs to know about one seat, read from its snapshot and the order. */
-export function seatGlance(player, hero = null) {
+function seatGlance(player, hero = null) {
   const character = cleanCharacter(normalize(player.snapshot).character);
   const ex = cleanExtras(character.extras);
   const hp = hero ? hero.hp : effectiveHp(character);

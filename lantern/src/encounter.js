@@ -66,7 +66,7 @@ export const CR_XP = [
 
 const STEPS = [1, 1.5, 2, 2.5, 3, 4];
 
-export function partyThresholds(levels) {
+function partyThresholds(levels) {
   const totals = [0, 0, 0, 0];
   let size = 0;
   for (const level of levels) {
@@ -111,7 +111,7 @@ export function encounterMultiplier(monsterCount, partySize) {
   return { multiplier: STEPS[index], shift };
 }
 
-export function rateBudget(adjusted, thresholds) {
+function rateBudget(adjusted, thresholds) {
   if (!thresholds.size) return null;
   if (adjusted < thresholds.easy) return "trivial";
   if (adjusted < thresholds.medium) return "easy";
