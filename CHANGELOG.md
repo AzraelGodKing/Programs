@@ -39,6 +39,7 @@
 
 - Unused `TOKEN_COLORS`. `MAP_IMAGE_CHARS` stays in the worker but is no longer exported.
 - Unused `armorLabel` and `cleanViewer`.
+- Internal Lantern helpers that nothing imports are no longer exported. The helpers stay in their files.
 
 ### Added
 

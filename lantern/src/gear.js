@@ -174,7 +174,7 @@ export function findGear(id) {
   return GEAR.find((item) => item.id === id) || null;
 }
 
-export function findService(id) {
+function findService(id) {
   return SERVICES.find((item) => item.id === id) || null;
 }
 
@@ -337,7 +337,7 @@ export function kitChoices(classId) {
   }));
 }
 
-export function kitFor(classId, kitId = "") {
+function kitFor(classId, kitId = "") {
   const options = KIT_OPTIONS[classId] || KIT_OPTIONS.custom;
   const chosen = options.find((kit) => kit.id === kitId) || options[0];
   return chosen.items.map(([id, qty]) => ({ id, qty }));
@@ -395,7 +395,7 @@ export function cleanPurse(value) {
   return Math.min(10_000_000, Math.max(0, n));
 }
 
-export function needsStartingGear(character) {
+function needsStartingGear(character) {
   return character.purse == null && (!character.items || character.items.length === 0);
 }
 

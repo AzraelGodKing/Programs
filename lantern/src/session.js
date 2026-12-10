@@ -4,7 +4,7 @@
 const pad = (n) => String(n).padStart(2, "0");
 
 /** A calendar stamp in UTC, like 20261107T190000Z. */
-export function icsStamp(ms) {
+function icsStamp(ms) {
   const d = new Date(ms);
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
 }

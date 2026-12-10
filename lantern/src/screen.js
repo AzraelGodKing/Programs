@@ -10,7 +10,7 @@ import {
   skillBonus,
 } from "./character.js";
 
-export const LOW_LIGHT_MS = 5 * 60 * 1000;
+const LOW_LIGHT_MS = 5 * 60 * 1000;
 
 export function feedKind(summary) {
   return /^Rolled \d+ for /.test(String(summary || "")) ? "roll" : "table";

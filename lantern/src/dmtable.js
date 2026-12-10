@@ -49,13 +49,13 @@ function filled(form, name, value) {
 
 // --- Layouts ------------------------------------------------------------------
 
-export const DEFAULT_LAYOUTS = [
+const DEFAULT_LAYOUTS = [
   { name: "Combat", module: "order", feed: "rolls" },
   { name: "Roleplay", module: "story", feed: "table" },
   { name: "Shopping", module: "shop", feed: "all" },
 ];
 
-export function loadLayouts() {
+function loadLayouts() {
   try {
     const list = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null");
     if (Array.isArray(list) && list.length) return list.filter((item) => item?.name).slice(0, 6);

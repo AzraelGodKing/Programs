@@ -16,7 +16,7 @@ function write(key, value) {
   try { localStorage.setItem(key, value); } catch { /* private mode: still apply for this page */ }
 }
 
-export function applyDisplay(contrast, motion, buttons = {}) {
+function applyDisplay(contrast, motion, buttons = {}) {
   document.documentElement.dataset.contrast = contrast;
   document.documentElement.dataset.motion = motion;
   if (buttons.contrast) {
