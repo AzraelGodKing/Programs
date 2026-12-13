@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [GroceryItem::class, CabinetItem::class, Recipe::class, FoodLogEntry::class, MealPlanEntry::class],
-    version = 6,
+    entities = [GroceryItem::class, CabinetItem::class, Recipe::class, FoodLogEntry::class, MealPlanEntry::class, Purchase::class],
+    version = 7,
     exportSchema = false,
 )
 abstract class GroceryDatabase : RoomDatabase() {
@@ -18,6 +18,7 @@ abstract class GroceryDatabase : RoomDatabase() {
     abstract fun recipeDao(): RecipeDao
     abstract fun foodLogDao(): FoodLogDao
     abstract fun mealPlanDao(): MealPlanDao
+    abstract fun purchaseDao(): PurchaseDao
 
     companion object {
         /** Builds before the Cabinet had only the grocery list; this adds the Cabinet and keeps the list. */
@@ -97,9 +98,31 @@ abstract class GroceryDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds amounts, running-low and staples to Cabinet items, prices to list lines, cooked meals to
+         * the plan, and the purchase history. Existing items start without an amount.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.addColumnIfMissing("grocery_items", "price", "REAL")
+                db.addColumnIfMissing("cabinet_items", "quantity", "REAL")
+                db.addColumnIfMissing("cabinet_items", "unit", "TEXT")
+                db.addColumnIfMissing("cabinet_items", "fullQuantity", "REAL")
+                db.addColumnIfMissing("cabinet_items", "staple", "INTEGER NOT NULL DEFAULT 0")
+                db.addColumnIfMissing("meal_plan", "cookedAt", "INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `purchases` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`key` TEXT NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, " +
+                        "`quantity` REAL, `unit` TEXT, `price` REAL, `boughtAt` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_purchases_key` ON `purchases` (`key`)")
+            }
+        }
+
         fun create(context: Context): GroceryDatabase =
             Room.databaseBuilder(context, GroceryDatabase::class.java, "grocery.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }
