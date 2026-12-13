@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.azrael.grocery.data.GroceryItem
 import dev.azrael.grocery.data.Usual
 import dev.azrael.grocery.parse.Category
+import dev.azrael.grocery.parse.Money
 import dev.azrael.grocery.parse.Quantities
 import dev.azrael.grocery.parse.Units
 
