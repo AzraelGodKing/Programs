@@ -12,6 +12,8 @@ import dev.azrael.grocery.data.GroceryRepository
 import dev.azrael.grocery.data.MealPlanEntry
 import dev.azrael.grocery.data.Recipe
 import dev.azrael.grocery.data.StoreLayout
+import dev.azrael.grocery.data.Usual
+import dev.azrael.grocery.parse.Stock
 import dev.azrael.grocery.parse.CombinedLine
 import dev.azrael.grocery.parse.MarkdownRecipe
 import dev.azrael.grocery.parse.MealPlan
@@ -37,6 +39,14 @@ class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLay
     /** Saved recipes, by title; null until loaded. */
     val recipes: StateFlow<List<Recipe>?> =
         repo.recipes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What you buy most, for Buy again. */
+    val usual: StateFlow<List<Usual>> =
+        repo.usual.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Spent this month on lines that had a price. */
+    val spentThisMonth: StateFlow<Double> =
+        repo.spentThisMonth.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
 
     /** Monday of the week the meal plan shows. */
     val weekStart: StateFlow<LocalDate> get() = _weekStart
@@ -72,13 +82,38 @@ class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLay
     fun clearChecked() = launch { repo.deleteChecked() }
     fun clearAll() = launch { repo.deleteAll() }
 
-    fun addManual(name: String, quantity: Double?, unit: String?, note: String?, category: String?) =
-        launch { repo.addManual(name, quantity, unit, note, category) }
+    fun addManual(name: String, quantity: Double?, unit: String?, note: String?, category: String?, price: Double? = null) =
+        launch {
+            repo.addManual(name, quantity, unit, note, category)
+            // A price typed in by hand wins over the remembered one.
+            if (price != null) {
+                repo.priceNewest(name, price)
+            }
+        }
 
     fun addIngredients(ingredients: List<ParsedIngredient>, source: String?) =
         launch { repo.addIngredients(ingredients, source) }
 
     fun addToCabinet(name: String) = launch { repo.addToCabinet(name) }
+    /** "8 oz cream cheese" goes in with its amount. */
+    fun addToCabinetText(text: String) = launch { repo.addToCabinetText(text) }
+    fun saveCabinetItem(item: CabinetItem, quantity: Double?, unit: String?, staple: Boolean) =
+        launch { repo.setCabinetAmount(item, quantity, unit, staple) }
+    fun setStaple(item: CabinetItem, staple: Boolean) = launch { repo.setStaple(item, staple) }
+    fun lowToList(onDone: (Int) -> Unit) = launch { onDone(repo.lowToList()) }
+
+    /** Moves the confirmed lines from the cart into the Cabinet; [onDone] gets how many. */
+    fun confirmBought(ids: Set<Long>, onDone: (Int) -> Unit) = launch { onDone(repo.confirmBought(ids)) }
+
+    /** Takes a cooked recipe's ingredients out of the Cabinet. */
+    fun cook(
+        uses: Map<Long, Stock.Use>,
+        leftovers: String?,
+        planned: MealPlanEntry?,
+        onDone: (GroceryRepository.CookResult) -> Unit,
+    ) = launch { onDone(repo.cook(uses, leftovers, planned)) }
+
+    fun usedUpToList(items: List<CabinetItem>) = launch { repo.usedUpToList(items) }
     fun setExpiry(item: CabinetItem, expiresOn: Long?) = launch { repo.setExpiry(item, expiresOn) }
     fun removeFromCabinet(item: CabinetItem) = launch { repo.removeFromCabinet(item) }
     fun restoreToCabinet(item: CabinetItem) = launch { repo.restoreToCabinet(item) }

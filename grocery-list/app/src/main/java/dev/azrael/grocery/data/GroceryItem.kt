@@ -20,6 +20,8 @@ data class GroceryItem(
     /** Recipe names this line came from, separated by " · ". */
     val sources: String? = null,
     val checked: Boolean = false,
+    /** What this line costs, filled in from the last time you bought it; null when unknown. */
+    val price: Double? = null,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val categoryEnum: Category get() = Category.fromName(category)
