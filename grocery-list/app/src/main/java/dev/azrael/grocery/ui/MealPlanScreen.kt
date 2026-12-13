@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -99,6 +101,8 @@ fun MealPlanScreen(
     var confirmClear by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val cabinet by vm.cabinet.collectAsStateWithLifecycle()
+    var cookingId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     if (reviewing && planned.isNotEmpty()) {
         WeekReview(
@@ -202,6 +206,7 @@ fun MealPlanScreen(
                     canAdd = !recipes.isNullOrEmpty(),
                     onAdd = { addingFor = day.toEpochDay() },
                     onEdit = { editing = it },
+                    onCook = { cookingId = it.id },
                     onRemove = { entry ->
                         vm.unplan(entry)
                         scope.launch {
@@ -241,6 +246,21 @@ fun MealPlanScreen(
             )
         }
     }
+    cookingId?.let { id ->
+        val entry = planned.firstOrNull { it.id == id }
+        val recipe = entry?.let { byId[it.recipeId] }
+        if (entry != null && recipe != null) {
+            CookDialog(
+                title = recipe.title,
+                ingredients = Servings.scale(recipe.ingredients(), recipe.servings, entry.servings),
+                cabinet = cabinet.orEmpty(),
+                vm = vm,
+                planned = entry,
+                onDismiss = { cookingId = null },
+                onCooked = { result -> showCookResult(result, snackbar, scope, vm) },
+            )
+        }
+    }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -265,6 +285,7 @@ private fun DayCard(
     canAdd: Boolean,
     onAdd: () -> Unit,
     onEdit: (MealPlanEntry) -> Unit,
+    onCook: (MealPlanEntry) -> Unit,
     onRemove: (MealPlanEntry) -> Unit,
 ) {
     Card(
@@ -295,10 +316,22 @@ private fun DayCard(
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                     Text(recipe.title, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Serves ${entry.servings}",
+                        "Serves ${entry.servings}" + if (entry.cookedAt != null) " · cooked" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (entry.cookedAt != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (entry.cookedAt != null) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        "${recipe.title} is cooked",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                } else {
+                    IconButton(onClick = { onCook(entry) }) {
+                        Icon(Icons.Default.Restaurant, "Cooked ${recipe.title}: take it out of the Cabinet")
+                    }
                 }
                 IconButton(onClick = { onRemove(entry) }) { Icon(Icons.Default.Close, "Remove ${recipe.title}") }
             }

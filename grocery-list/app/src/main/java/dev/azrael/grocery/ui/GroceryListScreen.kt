@@ -1,5 +1,6 @@
 package dev.azrael.grocery.ui
 
+import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,10 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -55,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +69,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.azrael.grocery.data.GroceryItem
+import dev.azrael.grocery.parse.Money
+import dev.azrael.grocery.parse.ShareList
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -86,6 +93,34 @@ fun GroceryListScreen(
     var adding by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmClearAll by remember { mutableStateOf(false) }
+    var confirmBought by remember { mutableStateOf(false) }
+    val usual by vm.usual.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // The last item went in the cart: ask once whether it was all bought, so it moves to the Cabinet.
+    val left = items?.count { !it.checked }
+    val inCartCount = items?.count { it.checked } ?: 0
+    var askedForTrip by remember { mutableStateOf(false) }
+    LaunchedEffect(left, inCartCount) {
+        if (left == 0 && inCartCount > 0 && !askedForTrip) {
+            askedForTrip = true
+            confirmBought = true
+        }
+        if (left != null && left > 0) askedForTrip = false
+    }
+
+    fun shareList() {
+        val text = ShareList.text(
+            items.orEmpty().filter { !it.checked }.map { ShareList.Line(it.categoryEnum, it.amountLabel, it.name, it.note) },
+            storeOrder,
+        )
+        if (text.isEmpty()) return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(send, "Share grocery list"))
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -114,6 +149,9 @@ fun GroceryListScreen(
             TopAppBar(
                 title = { Text("Grocery List") },
                 actions = {
+                    IconButton(onClick = { shareList() }, enabled = items.orEmpty().any { !it.checked }) {
+                        Icon(Icons.Default.Share, "Share the list")
+                    }
                     IconButton(onClick = { adding = true }) { Icon(Icons.Default.Add, "Add item") }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More") }
@@ -124,12 +162,14 @@ fun GroceryListScreen(
                             )
                             HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("Put checked items in Cabinet") },
-                                onClick = {
-                                    menuOpen = false
-                                    vm.moveCheckedToCabinet { moved -> showMoved(moved) }
-                                },
+                                text = { Text("Confirm bought items") },
+                                onClick = { menuOpen = false; confirmBought = true },
                                 enabled = items.orEmpty().any { it.checked },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share list") },
+                                onClick = { menuOpen = false; shareList() },
+                                enabled = items.orEmpty().any { !it.checked },
                             )
                             DropdownMenuItem(
                                 text = { Text("Remove checked items") },
@@ -203,7 +243,14 @@ fun GroceryListScreen(
                         bottom = padding.calculateBottomPadding() + 96.dp,
                     ),
                 ) {
-                    item(key = "progress") { TripProgress(left = list.count { !it.checked }, total = list.size) }
+                    item(key = "progress") {
+                        TripProgress(
+                            left = list.count { !it.checked },
+                            total = list.size,
+                            estimate = list.mapNotNull { it.price }.takeIf { it.isNotEmpty() }?.sum(),
+                            priced = list.count { it.price != null },
+                        )
+                    }
                     open.forEach { (category, rows) ->
                         stickyHeader(key = "h_${category.name}") { SectionHeader(storeOrder.header(category)) }
                         items(rows, key = { it.id }) { item ->
@@ -218,6 +265,15 @@ fun GroceryListScreen(
                     }
                     if (done.isNotEmpty()) {
                         stickyHeader(key = "h_done") { SectionHeader("In cart (${done.size})") }
+                        item(key = "confirm") {
+                            Button(
+                                onClick = { confirmBought = true },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.Default.Kitchen, null, modifier = Modifier.padding(end = 8.dp))
+                                Text("Bought these? Put them in the Cabinet")
+                            }
+                        }
                         items(done, key = { it.id }) { item ->
                             SwipeableRow(
                                 item = item,
@@ -237,9 +293,10 @@ fun GroceryListScreen(
         ItemDialog(
             initial = null,
             onDismiss = { adding = false },
-            onSave = { name, q, unit, category, note ->
+            usual = usual.filter { u -> items.orEmpty().none { !it.checked && it.key == u.key } },
+            onSave = { name, q, unit, category, note, price ->
                 adding = false
-                vm.addManual(name, q, unit, note, category?.name)
+                vm.addManual(name, q, unit, note, category?.name, price)
             },
         )
     }
@@ -247,7 +304,7 @@ fun GroceryListScreen(
         ItemDialog(
             initial = item,
             onDismiss = { editing = null },
-            onSave = { name, q, unit, category, note ->
+            onSave = { name, q, unit, category, note, price ->
                 editing = null
                 vm.edit(
                     item,
@@ -257,10 +314,24 @@ fun GroceryListScreen(
                         unit = unit,
                         category = (category ?: item.categoryEnum).name,
                         note = note,
+                        price = price,
                     ),
                 )
             },
         )
+    }
+    val inCart = items.orEmpty().filter { it.checked }
+    if (confirmBought && inCart.isNotEmpty()) {
+        run {
+            ConfirmBoughtDialog(
+                inCart = inCart,
+                onDismiss = { confirmBought = false },
+                onConfirm = { ids ->
+                    confirmBought = false
+                    vm.confirmBought(ids) { moved -> showMoved(moved) }
+                },
+            )
+        }
     }
     if (confirmClearAll) {
         AlertDialog(
@@ -275,9 +346,9 @@ fun GroceryListScreen(
     }
 }
 
-/** How far through the shop you are. */
+/** How far through the shop you are, and roughly what it costs when lines have prices. */
 @Composable
-private fun TripProgress(left: Int, total: Int) {
+private fun TripProgress(left: Int, total: Int, estimate: Double? = null, priced: Int = 0) {
     val done = total - left
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -301,6 +372,14 @@ private fun TripProgress(left: Int, total: Int) {
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(8.dp),
                 trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
             )
+            if (estimate != null) {
+                Text(
+                    "About ${Money.format(estimate)}" + if (priced < total) " ($priced of $total items priced)" else "",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
     }
 }
@@ -393,6 +472,9 @@ private fun ItemRow(item: GroceryItem, onToggle: () -> Unit, onEdit: () -> Unit)
                 }
                 item.sources?.let {
                     Text("For: $it", style = MaterialTheme.typography.labelSmall, color = muted)
+                }
+                item.price?.let {
+                    Text(Money.format(it), style = MaterialTheme.typography.labelSmall, color = muted)
                 }
             }
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Edit ${item.name}", tint = muted) }

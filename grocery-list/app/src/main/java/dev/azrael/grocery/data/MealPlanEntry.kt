@@ -12,4 +12,6 @@ data class MealPlanEntry(
     val day: Long,
     val recipeId: Long,
     val servings: Int,
+    /** When it was marked cooked (its ingredients came out of the Cabinet); null if not yet. */
+    val cookedAt: Long? = null,
 )

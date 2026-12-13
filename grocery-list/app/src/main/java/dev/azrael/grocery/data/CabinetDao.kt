@@ -17,6 +17,9 @@ interface CabinetDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: CabinetItem): Long
 
+    @Query("SELECT * FROM cabinet_items")
+    suspend fun getAll(): List<CabinetItem>
+
     @Query("SELECT * FROM cabinet_items WHERE expiresOn IS NOT NULL")
     suspend fun getWithExpiry(): List<CabinetItem>
 

@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,11 +33,14 @@ import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,10 +75,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.azrael.grocery.data.CabinetItem
 import dev.azrael.grocery.data.Recipe
-import dev.azrael.grocery.parse.CabinetMatch
-import dev.azrael.grocery.parse.NameKey
+import dev.azrael.grocery.parse.Pantry
 import dev.azrael.grocery.parse.ParsedIngredient
+import dev.azrael.grocery.parse.Stock
 import dev.azrael.grocery.parse.Servings
 import dev.azrael.grocery.parse.formatAmount
 import kotlinx.coroutines.Dispatchers
@@ -82,10 +88,14 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-/** Ingredients of [recipe] scaled to [servings], with the ones already in the Cabinet left out. */
-private fun toBuy(recipe: Recipe, servings: Int, cabinetKeys: Set<String>): List<ParsedIngredient> =
+/** Ingredients of [recipe] scaled to [servings], with the ones the Cabinet already covers left out. */
+private fun toBuy(recipe: Recipe, servings: Int, onHand: Map<String, Pantry.OnHand>): List<ParsedIngredient> =
     Servings.scale(recipe.ingredients(), recipe.servings, servings)
-        .filter { CabinetMatch.find(NameKey.of(it.name), cabinetKeys) == null }
+        .filter { !Pantry.check(it, onHand).covered }
+
+/** The Cabinet as recipe matching sees it. */
+fun onHandOf(cabinet: List<CabinetItem>?): Map<String, Pantry.OnHand> =
+    Pantry.index(cabinet.orEmpty().map { Pantry.OnHand(it.key, it.quantity, it.unit) })
 
 private fun displayName(context: Context, uri: Uri): String =
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -109,13 +119,16 @@ fun RecipeBoxScreen(
     onAddedToList: () -> Unit,
 ) {
     val recipes by vm.recipes.collectAsStateWithLifecycle()
+    val cabinet by vm.cabinet.collectAsStateWithLifecycle()
+    val onHand = remember(cabinet) { onHandOf(cabinet) }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     val open = openId?.let { id -> recipes?.firstOrNull { it.id == id } }
 
     if (open != null) {
         RecipeDetail(
             recipe = open,
-            cabinetKeys = cabinetKeys,
+            cabinet = cabinet.orEmpty(),
+            onHand = onHand,
             vm = vm,
             onBack = { openId = null },
             onAdded = { openId = null; onAddedToList() },
@@ -124,6 +137,7 @@ fun RecipeBoxScreen(
     }
 
     var query by rememberSaveable { mutableStateOf("") }
+    var readyOnly by rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -177,7 +191,12 @@ fun RecipeBoxScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val list = recipes
-        val shown = list.orEmpty().filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+        val readiness = remember(list, onHand) {
+            list.orEmpty().associate { it.id to Pantry.readiness(it.ingredients(), onHand) }
+        }
+        val shown = list.orEmpty()
+            .filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+            .filter { !readyOnly || readiness[it.id]?.ready == true }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -189,6 +208,25 @@ fun RecipeBoxScreen(
                 list == null -> Unit
                 list.isEmpty() -> item(key = "empty") { RecipeBoxEmptyState() }
                 else -> {
+                    item(key = "ready") {
+                        val count = readiness.values.count { it.ready }
+                        FilterChip(
+                            selected = readyOnly,
+                            onClick = { readyOnly = !readyOnly },
+                            label = { Text("Can make now ($count)") },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                    if (readyOnly && shown.isEmpty()) {
+                        item(key = "none_ready") {
+                            Text(
+                                "Nothing can be made from the Cabinet alone yet. Each recipe shows how many of its ingredients you have.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
                     if (list.size > 5) {
                         item(key = "search") {
                             OutlinedTextField(
@@ -204,9 +242,10 @@ fun RecipeBoxScreen(
                     items(shown, key = { it.id }) { recipe ->
                         RecipeRow(
                             recipe = recipe,
+                            readiness = readiness[recipe.id],
                             onOpen = { openId = recipe.id },
                             onQuickAdd = {
-                                val lines = toBuy(recipe, recipe.servings, cabinetKeys)
+                                val lines = toBuy(recipe, recipe.servings, onHand)
                                 vm.addRecipeToList(recipe, lines)
                                 scope.launch {
                                     snackbar.currentSnackbarData?.dismiss()
@@ -241,7 +280,7 @@ fun RecipeBoxScreen(
 }
 
 @Composable
-private fun RecipeRow(recipe: Recipe, onOpen: () -> Unit, onQuickAdd: () -> Unit) {
+private fun RecipeRow(recipe: Recipe, readiness: Pantry.Readiness?, onOpen: () -> Unit, onQuickAdd: () -> Unit) {
     val count = remember(recipe.text) { recipe.ingredients().size }
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 4.dp),
@@ -258,6 +297,13 @@ private fun RecipeRow(recipe: Recipe, onOpen: () -> Unit, onQuickAdd: () -> Unit
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (readiness != null && readiness.total > 0 && readiness.have > 0) {
+                Text(
+                    if (readiness.ready) "Can make now" else "Have ${readiness.have} of ${readiness.total}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (readiness.ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         IconButton(onClick = onQuickAdd) {
             Icon(
@@ -273,7 +319,8 @@ private fun RecipeRow(recipe: Recipe, onOpen: () -> Unit, onQuickAdd: () -> Unit
 @Composable
 private fun RecipeDetail(
     recipe: Recipe,
-    cabinetKeys: Set<String>,
+    cabinet: List<CabinetItem>,
+    onHand: Map<String, Pantry.OnHand>,
     vm: GroceryViewModel,
     onBack: () -> Unit,
     onAdded: () -> Unit,
@@ -281,9 +328,8 @@ private fun RecipeDetail(
     var servings by rememberSaveable(recipe.id) { mutableStateOf(recipe.servings) }
     val base = remember(recipe.text) { recipe.ingredients() }
     val scaled = remember(base, servings, recipe.servings) { Servings.scale(base, recipe.servings, servings) }
-    val inCabinet = remember(base, cabinetKeys) {
-        base.map { CabinetMatch.find(NameKey.of(it.name), cabinetKeys) != null }
-    }
+    val checks = remember(scaled, onHand) { scaled.map { Pantry.check(it, onHand) } }
+    val inCabinet = checks.map { it.covered }
     var overrides by remember(recipe.text) { mutableStateOf(emptyMap<Int, Boolean>()) }
     fun isIncluded(i: Int) = overrides[i] ?: !inCabinet[i]
     val selected = scaled.filterIndexed { i, _ -> isIncluded(i) }
@@ -291,6 +337,20 @@ private fun RecipeDetail(
     var editing by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var cooking by remember { mutableStateOf(false) }
+    var cookMode by rememberSaveable(recipe.id) { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    if (cookMode) {
+        CookModeScreen(
+            recipe = recipe,
+            ingredients = scaled,
+            onClose = { cookMode = false },
+            onCooked = { cookMode = false; cooking = true },
+        )
+        return
+    }
 
     BackHandler(onBack = onBack)
 
@@ -302,6 +362,7 @@ private fun RecipeDetail(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
                 actions = {
+                    IconButton(onClick = { cookMode = true }) { Icon(Icons.Default.Restaurant, "Cook mode: step by step") }
                     IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit recipe") }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More") }
@@ -317,15 +378,23 @@ private fun RecipeDetail(
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Button(
-                    onClick = { vm.addRecipeToList(recipe, selected); onAdded() },
-                    enabled = selected.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (selected.isEmpty()) "Nothing selected" else "Add ${selected.size} items to list")
+                    OutlinedButton(onClick = { cooking = true }) { Text("Cooked it") }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { vm.addRecipeToList(recipe, selected); onAdded() },
+                        enabled = selected.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (selected.isEmpty()) "Nothing selected" else "Add ${selected.size} to list")
+                    }
                 }
             }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
             item(key = "servings") {
@@ -382,7 +451,14 @@ private fun RecipeDetail(
                             },
                             style = MaterialTheme.typography.bodyLarge,
                         )
-                        val sub = listOfNotNull(ing.note, "In your Cabinet".takeIf { inCabinet[i] })
+                        val check = checks[i]
+                        val cabinetNote = when (check.cover) {
+                            Stock.Cover.ENOUGH -> "In your Cabinet (${Stock.label(check.have?.quantity, check.have?.unit)})"
+                            Stock.Cover.ON_HAND -> "In your Cabinet"
+                            Stock.Cover.SOME -> "You have ${Stock.label(check.have?.quantity, check.have?.unit)}, not enough"
+                            null -> null
+                        }
+                        val sub = listOfNotNull(ing.note, cabinetNote)
                         if (sub.isNotEmpty()) {
                             Text(
                                 sub.joinToString(" · "),
@@ -420,6 +496,16 @@ private fun RecipeDetail(
                 vm.updateRecipe(recipe.copy(title = title, servings = newServings, text = text))
                 servings = newServings
             },
+        )
+    }
+    if (cooking) {
+        CookDialog(
+            title = recipe.title,
+            ingredients = scaled,
+            cabinet = cabinet,
+            vm = vm,
+            onDismiss = { cooking = false },
+            onCooked = { result -> showCookResult(result, snackbar, scope, vm) },
         )
     }
     if (confirmDelete) {

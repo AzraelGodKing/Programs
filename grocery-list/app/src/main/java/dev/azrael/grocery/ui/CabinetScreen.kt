@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -93,6 +95,7 @@ fun CabinetScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var datingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) {
@@ -109,7 +112,7 @@ fun CabinetScreen(
     fun add() {
         val name = newName.trim()
         if (name.isEmpty()) return
-        vm.addToCabinet(name)
+        vm.addToCabinetText(name)
         newName = ""
     }
 
@@ -126,6 +129,20 @@ fun CabinetScreen(
             item = item,
             today = today,
             onSetExpiry = { datingId = item.id },
+            onEdit = { editingId = item.id },
+            onToggleStaple = {
+                vm.saveCabinetItem(item, item.quantity, item.unit, !item.staple)
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(
+                        if (item.staple) {
+                            "${item.name} is no longer a staple"
+                        } else {
+                            "${item.name} is a staple: it goes back on the list when it runs low"
+                        },
+                    )
+                }
+            },
             onRanOut = {
                 vm.cabinetToList(item)
                 scope.launch {
@@ -198,7 +215,7 @@ fun CabinetScreen(
                         value = newName,
                         onValueChange = { newName = it },
                         label = { Text("Add something you have") },
-                        placeholder = { Text("olive oil") },
+                        placeholder = { Text("8 oz cream cheese") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
@@ -216,10 +233,32 @@ fun CabinetScreen(
                 list == null -> Unit
                 list.isEmpty() -> item(key = "empty") { CabinetEmptyState() }
                 else -> {
-                    val (soon, rest) = list.partition { Expiry.isSoon(it.expiresOn, today) }
+                    val (soon, notSoon) = list.partition { Expiry.isSoon(it.expiresOn, today) }
+                    val (low, rest) = notSoon.partition { it.isLow }
                     if (soon.isNotEmpty()) {
                         stickyHeader(key = "h_soon") { CabinetHeader("Use soon") }
                         items(soon.sortedBy { it.expiresOn }, key = { it.id }) { item -> cabinetRow(item, Modifier.animateItem()) }
+                    }
+                    if (low.isNotEmpty()) {
+                        stickyHeader(key = "h_low") {
+                            CabinetHeader("Running low") {
+                                TextButton(onClick = {
+                                    vm.lowToList { added ->
+                                        scope.launch {
+                                            snackbar.currentSnackbarData?.dismiss()
+                                            snackbar.showSnackbar(
+                                                when (added) {
+                                                    0 -> "They're already on your grocery list"
+                                                    1 -> "1 item added to your grocery list"
+                                                    else -> "$added items added to your grocery list"
+                                                },
+                                            )
+                                        }
+                                    }
+                                }) { Text("Add all to list") }
+                            }
+                        }
+                        items(low, key = { it.id }) { item -> cabinetRow(item, Modifier.animateItem()) }
                     }
                     rest.groupBy { it.categoryEnum }.toSortedMap(compareBy { storeOrder.rank(it) }).forEach { (category, rows) ->
                         stickyHeader(key = "h_${category.name}") { CabinetHeader(category.label) }
@@ -247,6 +286,19 @@ fun CabinetScreen(
         )
     }
 
+    val editingItem = editingId?.let { id -> items?.firstOrNull { it.id == id } }
+    if (editingItem != null) {
+        CabinetItemDialog(
+            item = editingItem,
+            onDismiss = { editingId = null },
+            onSave = { q, u, staple ->
+                editingId = null
+                vm.saveCabinetItem(editingItem, q, u, staple)
+            },
+            onSetExpiry = { editingId = null; datingId = editingItem.id },
+        )
+    }
+
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -261,14 +313,17 @@ fun CabinetScreen(
 }
 
 @Composable
-private fun CabinetHeader(label: String) {
+private fun CabinetHeader(label: String, action: (@Composable () -> Unit)? = null) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f).padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
+            )
+            action?.invoke()
+        }
     }
 }
 
@@ -278,6 +333,8 @@ private fun CabinetRow(
     item: CabinetItem,
     today: LocalDate,
     onSetExpiry: () -> Unit,
+    onEdit: () -> Unit,
+    onToggleStaple: () -> Unit,
     onRanOut: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -304,12 +361,20 @@ private fun CabinetRow(
     ) {
         Surface(color = MaterialTheme.colorScheme.surface) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onSetExpiry).padding(start = 16.dp, end = 4.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val hasDetail = item.expiresOn != null || item.sodiumLevel != null
+                val amount = item.amountLabel
+                val hasDetail = item.expiresOn != null || item.sodiumLevel != null || amount.isNotEmpty()
                 Column(modifier = Modifier.weight(1f).padding(vertical = if (hasDetail) 8.dp else 14.dp)) {
                     Text(item.name, style = MaterialTheme.typography.bodyLarge)
+                    if (amount.isNotEmpty()) {
+                        Text(
+                            "$amount left" + if (item.isLow) " · running low" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (item.isLow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     item.expiresOn?.let {
                         Text(
                             Expiry.label(it, today),
@@ -334,6 +399,13 @@ private fun CabinetRow(
                             },
                         )
                     }
+                }
+                IconButton(onClick = onToggleStaple) {
+                    Icon(
+                        if (item.staple) Icons.Default.Star else Icons.Default.StarBorder,
+                        if (item.staple) "${item.name} is a staple" else "Make ${item.name} a staple",
+                        tint = if (item.staple) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 IconButton(onClick = onSetExpiry) {
                     Icon(
@@ -373,8 +445,8 @@ private fun CabinetEmptyState() {
             modifier = Modifier.padding(top = 16.dp),
         )
         Text(
-            "Add the staples you keep at home, or use \"Put checked items in Cabinet\" on the list " +
-                "after shopping. When you add a recipe, anything in here starts unticked.",
+            "Add what you keep at home, with an amount if you like (\"8 oz cream cheese\"). After shopping, " +
+                "confirm what you bought on the list and it lands here. Cooking a recipe takes its amounts off.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
