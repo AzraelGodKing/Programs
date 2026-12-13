@@ -2,6 +2,7 @@
 // The sentences in the sheet are written here. Custom covers anything else.
 
 import { cleanItems, cleanPurse, formatCoin } from "./gear.js";
+import { blankExtras, cleanExtras } from "./extras.js";
 import { blankDeath, cleanDeath } from "./order.js";
 
 export const ABILITIES = [
@@ -38,7 +39,7 @@ export const SKILLS = [
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_BUY_BUDGET = 27;
-export const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+const POINT_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 
 export const ALIGNMENTS = [
   ["", "No alignment yet"],
@@ -57,7 +58,7 @@ export const ALIGNMENTS = [
 
 const HIT_DICE = new Set([4, 6, 8, 10, 12]);
 const SIZES = new Set(["Small", "Medium"]);
-const METHODS = new Set(["standard", "pointbuy", "rolled", "manual"]);
+const METHODS = new Set(["standard", "pointbuy", "rolled", "manual", "d20", "d100", "coin"]);
 
 export const RACES = [
   {
@@ -359,7 +360,7 @@ export function findBackground(id) {
   return BACKGROUNDS.find((background) => background.id === id) || null;
 }
 
-export function findLineage(race, id) {
+function findLineage(race, id) {
   if (!race) return null;
   return race.lineages.find((lineage) => lineage.id === id) || null;
 }
@@ -423,6 +424,7 @@ export function blankCharacter() {
     hitDiceUsed: 0,
     spells: [],
     death: blankDeath(),
+    extras: blankExtras(),
   };
 }
 
@@ -525,6 +527,7 @@ export function cleanCharacter(input) {
     hitDiceUsed: int(input.hitDiceUsed, 0, 0, 20),
     spells: cleanSpells(input.spells),
     death: cleanDeath(input.death),
+    extras: cleanExtras(input.extras),
   };
 }
 
@@ -798,7 +801,7 @@ export function effectiveHp(character) {
   return suggestedHp(character);
 }
 
-function raceLabel(character) {
+export function raceLabel(character) {
   if (character.raceId === "custom") return character.customRace || "Custom people";
   const race = findRace(character.raceId);
   if (!race) return "";
@@ -811,7 +814,7 @@ function raceLabel(character) {
   return `${lineage.name} ${race.name}`;
 }
 
-function classLabel(character) {
+export function classLabel(character) {
   if (character.classId === "custom") return character.customClass || "Custom class";
   return findClass(character.classId)?.name || "";
 }
