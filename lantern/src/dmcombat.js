@@ -9,26 +9,13 @@ import { MARKS } from "./marks.js";
 import { advanceTurn, cleanOrder } from "./order.js";
 import { fromLibrary, monsterRows, SRD_MONSTERS } from "./monsters.js";
 import { normalize } from "./store.js";
+import { h } from "./dom.js";
 
 const LOG_CAP = 30;
 const LOG_KEY = "lantern.dm.rolls";
 const picked = new Set();
 let hooks = null;
 let log = [];
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 const d20 = () => roll({ count: 1, sides: 20 }).kept[0];
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);

@@ -38,6 +38,8 @@
 ### Changed
 
 - The Programs table lists AutoClicker.
+- The player seat, the DM screen, and the spectator page share one `h` helper for DOM nodes.
+- The Dungeon Master's name and the table reaction set live in one module the Worker and the pages share.
 - Worker traces are on, at the same sampling as logs.
 - The player Order tab is Roll for initiative. The button rolls a d20 plus the Dexterity modifier from the sheet and adds that character to the shared order. Rolling again updates the same seat. The Dungeon Master still moves the round.
 - The Python copy of the table rules is gone. Join, whisper, and shop are checked against the JavaScript room module.
@@ -46,6 +48,7 @@
 
 ### Removed
 
+- Export keywords on `GEAR`, `REACTIONS`, `cleanCombatantRecord`, and `pick`. They were only used inside their files.
 - Export keywords on the coin-flip constants and `scoreLine` in `abilityroll.js`. They were only used inside that file.
 - Unused `TOKEN_COLORS`. `MAP_IMAGE_CHARS` stays in the worker but is no longer exported.
 - Unused `armorLabel` and `cleanViewer`.
@@ -123,5 +126,6 @@
 
 ### Fixed
 
+- Offline play includes the shared DOM helper and the name and reaction constants. Returning visitors pick up a new shell.
 - Offline play includes the armor class script. Returning visitors pick up a new shell.
 - Dice buttons render their labels. Rolls and the encounter verdict no longer print an empty "null". A combatant at 0 hit points is marked Down, and adding a creature brings the verdict into view.

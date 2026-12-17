@@ -1,6 +1,4 @@
-import { DM_NAME } from "./table.js";
-
-export const REACTIONS = ["👍", "😂", "😮", "💀", "❤️", "🎲"];
+import { DM_NAME, REACTIONS } from "./names.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);

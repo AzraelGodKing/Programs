@@ -14,6 +14,7 @@ import {
   readPdfContent,
 } from "./library.js";
 import { abilityMod, formatMod, presentCharacter } from "./character.js";
+import { h } from "./dom.js";
 
 const KEY = "lantern.library";
 const ORDINAL = ["Cantrip", "1st level", "2nd level", "3rd level", "4th level", "5th level", "6th level", "7th level", "8th level", "9th level"];
@@ -38,20 +39,6 @@ function save() {
   } catch {
     status("This browser would not store the library. Export it to keep it.");
   }
-}
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of [children].flat(Infinity)) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
 }
 
 function status(message) {

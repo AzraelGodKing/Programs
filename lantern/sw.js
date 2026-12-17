@@ -3,7 +3,7 @@
  * the network answers and kept for when it does not, so solo play still opens
  * offline. The shared table (/api/) always goes to the network.
  */
-const CACHE = "lantern-shell-v10";
+const CACHE = "lantern-shell-v11";
 const SHELL = [
   "/",
   "/index.html",
@@ -37,6 +37,8 @@ const SHELL = [
   "/src/watch.js",
   "/src/dmlibrary.js",
   "/src/display.js",
+  "/src/dom.js",
+  "/src/names.js",
   "/src/extras.js",
   "/src/library.js",
   "/src/pdfread.js",

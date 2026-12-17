@@ -33,6 +33,7 @@ import { monsterRows } from "./monsters.js";
 import { paintTalk, paintTargets } from "./talk.js";
 import { bootTextSize } from "./textsize.js";
 import { registerOffline } from "./pwa.js";
+import { h } from "./dom.js";
 
 const WORDS = {
   trivial: "Trivial",
@@ -58,21 +59,6 @@ let seenEvent = "";
 let freshTimer = 0;
 let shopFormCode = "";
 let codeBig = false;
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  const list = Array.isArray(children) ? children : [children];
-  for (const child of list.flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 function clock(ms) {
   return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });

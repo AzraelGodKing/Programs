@@ -2,9 +2,12 @@
 
 import { advanceTurn, blankDeath, blankOrder, cleanOrder, playerOrder } from "../src/order.js";
 import { MARKS } from "../src/marks.js";
+import { DM_NAME, REACTIONS } from "../src/names.js";
 import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, mapFor, paintFog, resizeMap } from "../src/mapgrid.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
 import { cleanRollSettings, finishD100, flipCoin, rollLine, startRoll, stopCoin } from "../src/abilityroll.js";
+
+export { DM_NAME };
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const EVENT_CAP = 500;
@@ -16,7 +19,6 @@ const SNAPSHOT_BYTES = 200_000;
 export const BODY_BYTES = 300_000;
 const MESSAGE_CAP = 200;
 const MESSAGE_LENGTH = 400;
-export const DM_NAME = "Dungeon Master";
 const IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 const GOODS_CAP = 60;
 const BUYBACK_CAP = 60;
@@ -140,7 +142,6 @@ function cleanTalk(payload) {
 }
 
 const TALK_KINDS = ["ic", "ooc", "emote", "read"];
-export const REACTIONS = ["👍", "😂", "😮", "💀", "❤️", "🎲"];
 const BOARD_LIST_CAP = 60;
 const HELP_MS = 10 * 60 * 1000;
 const XCARD_MS = 30 * 60 * 1000;

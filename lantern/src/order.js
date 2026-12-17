@@ -32,7 +32,7 @@ export function blankOrder() {
   return { round: 1, started: false, activeId: null, combatants: [] };
 }
 
-export function cleanCombatantRecord(item, index) {
+function cleanCombatantRecord(item, index) {
   if (!item || typeof item !== "object") return null;
   const name = text(item.name, 80);
   if (!name) return null;

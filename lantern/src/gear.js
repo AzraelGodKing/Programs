@@ -7,7 +7,7 @@ export { BASE_LIST, COUNTER_CAP };
 
 const CATALOG = BASE_LIST.flatMap((group) => group.items);
 
-export const GEAR = CATALOG.filter((item) => item.service !== true).map((item) => {
+const GEAR = CATALOG.filter((item) => item.service !== true).map((item) => {
   const gear = { id: item.id, name: item.name, cp: item.cp };
   if (item.consumable) gear.consumable = true;
   return gear;

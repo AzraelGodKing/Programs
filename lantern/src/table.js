@@ -1,6 +1,7 @@
+export { DM_NAME } from "./names.js";
+
 const SEAT_KEY = "lantern.seat";
 
-export const DM_NAME = "Dungeon Master";
 export const SOLO_ROOM = "SOLO";
 
 export function normalizeCode(value) {

@@ -4,20 +4,7 @@
 import { abilityTotals, cleanCharacter, effectiveHp, maxHitPoints } from "./character.js";
 import { attunedCount, carriedWeight, cleanExtras, encumbrance } from "./extras.js";
 import { normalize } from "./store.js";
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
+import { h } from "./dom.js";
 
 /** What the DM needs to know about one seat, read from its snapshot and the order. */
 function seatGlance(player, hero = null) {

@@ -5,25 +5,12 @@ import { createMapView } from "./battlemap.js";
 import { hourText } from "./combat.js";
 import { fetchRoom, mapImage, normalizeCode } from "./table.js";
 import { paintTalk, presence } from "./talk.js";
+import { h } from "./dom.js";
 
 /** Reads "ABCD.<32 hex>" from the link's fragment. */
 export function parseWatchLink(hash) {
   const match = String(hash || "").replace(/^#/, "").match(/^([A-Za-z0-9]{4})\.([a-f0-9]{32})$/);
   return match ? { code: normalizeCode(match[1]), token: match[2] } : null;
-}
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
 }
 
 const byId = (id) => document.getElementById(id);

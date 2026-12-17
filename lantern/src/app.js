@@ -125,6 +125,7 @@ import { registerOffline } from "./pwa.js";
 import { hourText, turnTimerText } from "./combat.js";
 import { downloadText, icsFor } from "./session.js";
 import { bootPlayerMap, paintPlayerMap } from "./playermap.js";
+import { h } from "./dom.js";
 
 let state = loadState() ?? normalize(null);
 let sharedOrder = null;
@@ -137,22 +138,6 @@ const announcedOut = new Set();
 
 function uid() {
   return crypto.randomUUID();
-}
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else if (key === "open") node.open = true;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  const list = Array.isArray(children) ? children : [children];
-  for (const child of list.flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
 }
 
 function setText(node, value) {
