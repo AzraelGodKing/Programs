@@ -26,8 +26,4 @@ interface PurchaseDao {
             "ORDER BY c.times DESC, c.lastBought DESC LIMIT :limit",
     )
     fun observeUsual(since: Long, limit: Int): Flow<List<Usual>>
-
-    /** Total spent on lines with a price, from [since] epoch millis. */
-    @Query("SELECT COALESCE(SUM(price), 0) FROM purchases WHERE boughtAt >= :since AND price IS NOT NULL")
-    fun observeSpent(since: Long): Flow<Double>
 }

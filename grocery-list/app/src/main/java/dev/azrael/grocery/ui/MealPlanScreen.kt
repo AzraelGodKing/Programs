@@ -127,9 +127,6 @@ fun MealPlanScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Meal plan") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                },
                 actions = {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More") }

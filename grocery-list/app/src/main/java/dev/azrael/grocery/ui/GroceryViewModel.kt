@@ -44,10 +44,6 @@ class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLay
     val usual: StateFlow<List<Usual>> =
         repo.usual.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Spent this month on lines that had a price. */
-    val spentThisMonth: StateFlow<Double> =
-        repo.spentThisMonth.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.0)
-
     /** Monday of the week the meal plan shows. */
     val weekStart: StateFlow<LocalDate> get() = _weekStart
     private val _weekStart = MutableStateFlow(MealPlan.weekStart(LocalDate.now()))
@@ -132,9 +128,6 @@ class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLay
     }
     fun addRecipeToList(recipe: Recipe, ingredients: List<ParsedIngredient>) =
         launch { repo.addRecipeToList(recipe, ingredients) }
-
-    /** [onDone] gets how many items moved, for the snackbar. */
-    fun moveCheckedToCabinet(onDone: (Int) -> Unit) = launch { onDone(repo.moveCheckedToCabinet()) }
 
     private fun launch(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

@@ -37,6 +37,7 @@
 
 ### Changed
 
+- Grocery List's Cabinet, Recipe box and Meal plan tabs no longer show a Back arrow. The bottom bar switches tabs; the system back button still returns to the List.
 - The Programs table lists AutoClicker.
 - Worker traces are on, at the same sampling as logs.
 - The player Order tab is Roll for initiative. The button rolls a d20 plus the Dexterity modifier from the sheet and adds that character to the shared order. Rolling again updates the same seat. The Dungeon Master still moves the round.
