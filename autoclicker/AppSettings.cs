@@ -45,7 +45,7 @@ internal sealed class AppSettings
     public int MouseButton { get; set; }
     public bool HoldMode { get; set; }
     public bool LeavePointer { get; set; }
-    public bool FixedPosition { get; set; }
+    public bool UsePoints { get; set; }
     public int? FixedX { get; set; }
     public int? FixedY { get; set; }
     public List<ClickPoint> Points { get; set; } = new();
@@ -80,7 +80,9 @@ internal static class AppSettingsStore
             if (!File.Exists(SettingsFilePath))
                 return new AppSettings();
             var json = File.ReadAllText(SettingsFilePath);
-            return Normalize(JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings());
+            var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+            MapLegacyFixedPosition(json, settings);
+            return Normalize(settings);
         }
         catch
         {
@@ -101,6 +103,18 @@ internal static class AppSettingsStore
         {
             // ignore persistence failures
         }
+    }
+
+    // Older settings.json used FixedPosition for the saved-points checkbox.
+    // Copy it only when UsePoints is absent so existing files keep working.
+    private static void MapLegacyFixedPosition(string json, AppSettings settings)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.TryGetProperty("UsePoints", out _))
+            return;
+        if (doc.RootElement.TryGetProperty("FixedPosition", out var legacy) &&
+            legacy.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            settings.UsePoints = legacy.GetBoolean();
     }
 
     private static AppSettings Normalize(AppSettings settings)

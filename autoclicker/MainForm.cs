@@ -116,7 +116,7 @@ public partial class MainForm : Form
                 modeHoldRadio.Checked = true;
             else
                 modeClickRadio.Checked = true;
-            fixedPositionCheckBox.Checked = s.FixedPosition;
+            fixedPositionCheckBox.Checked = s.UsePoints;
             stopOnMoveCheckBox.Checked = s.StopOnMouseMove;
             startHotkeyCombo.SelectedIndex = Math.Clamp(s.HotkeyFKeyIndex, 0, startHotkeyCombo.Items.Count - 1);
             stopHotkeyCombo.SelectedIndex = Math.Clamp(s.StopHotkeyFKeyIndex, 0, stopHotkeyCombo.Items.Count - 1);
@@ -149,7 +149,7 @@ public partial class MainForm : Form
             MouseButton = mouseButtonCombo.SelectedIndex,
             LeavePointer = leavePointerCheckBox.Checked,
             HoldMode = modeHoldRadio.Checked,
-            FixedPosition = fixedPositionCheckBox.Checked,
+            UsePoints = fixedPositionCheckBox.Checked,
             FixedX = first?.X,
             FixedY = first?.Y,
             Points = _points.Select(p => new ClickPoint { X = p.X, Y = p.Y }).ToList(),

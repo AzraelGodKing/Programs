@@ -1,20 +1,11 @@
 namespace AutoClicker;
 
-/// <summary>
-/// First-run notice dialog for legal and policy reminders.
-/// </summary>
 internal sealed class FirstRunNoticeForm : Form
 {
     private readonly CheckBox _dontShowAgainCheckBox;
 
-    /// <summary>
-    /// True when user asks to suppress this notice on later runs.
-    /// </summary>
     internal bool DontShowAgain => _dontShowAgainCheckBox.Checked;
 
-    /// <summary>
-    /// Initializes the first-run notice form.
-    /// </summary>
     internal FirstRunNoticeForm()
     {
         Text = "AutoClicker Notice";
