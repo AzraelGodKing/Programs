@@ -6,6 +6,7 @@ import { askVerdict, groupVerdict, monsterBonus } from "./combat.js";
 import { roll } from "./dice.js";
 import { normalize } from "./store.js";
 import { postBoard, postTalk } from "./table.js";
+import { h } from "./dom.js";
 
 const ASK_KEY = "lantern.dm.asks";
 const PRESET_KEY = "lantern.dm.presets";
@@ -15,20 +16,6 @@ const PASSIVES = [["perception", "Perception"], ["investigation", "Investigation
 let hooks = null;
 let asks = [];
 let lastRoom = null;
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
 

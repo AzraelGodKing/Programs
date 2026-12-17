@@ -8,25 +8,12 @@ import { postBoard, postRecap, postTalk } from "./table.js";
 import { recapDraft } from "./recap.js";
 import { replaceStory, storyNotebook } from "./dmstory.js";
 import { ROLL_ORDER, cleanRollSettings } from "./abilityroll.js";
+import { h } from "./dom.js";
 
 const LAYOUT_KEY = "lantern.dm.layouts";
 const SINCE_MS = 6 * 60 * 60 * 1000;
 const WEBHOOK_KEY = "lantern.dm.discord";
 let hooks = null;
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 const when = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 

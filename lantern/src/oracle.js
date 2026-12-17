@@ -212,7 +212,7 @@ export function mulberry32(seed) {
   };
 }
 
-export function pick(list, rng) {
+function pick(list, rng) {
   return list[Math.floor(rng() * list.length)];
 }
 

@@ -4,6 +4,7 @@
 import { createMapView, shrinkImage } from "./battlemap.js";
 import { cellIndex, fogged, paintFog, TOKEN_KINDS } from "./mapgrid.js";
 import { mapImage, postMap } from "./table.js";
+import { h } from "./dom.js";
 
 const IMAGE_CHARS = 270_000;
 const KIND_NAME = { pc: "Hero", foe: "Foe", ally: "Ally", thing: "Object" };
@@ -14,20 +15,6 @@ let selected = "";
 let local = null;
 let stroke = null;
 let busy = 0;
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 const say = (text) => {
   const node = document.getElementById("dm-map-status");

@@ -5,6 +5,7 @@
 import { shrinkImage } from "./battlemap.js";
 import { hourText } from "./combat.js";
 import { postBoard, postTalk } from "./table.js";
+import { h } from "./dom.js";
 
 const STORY_KEY = "lantern.dm.story";
 const LIST_CAP = 40;
@@ -12,20 +13,6 @@ const IMAGE_SIDE = 900;
 const IMAGE_CHARS = 118_000;
 let hooks = null;
 let story = loadStory();
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 const uid = () => crypto.randomUUID();
 const clip = (value, max) => String(value ?? "").trim().slice(0, max);

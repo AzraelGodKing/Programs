@@ -5,25 +5,12 @@
 import { formatCoin, parseCoin } from "./gear.js";
 import { postBoard } from "./table.js";
 import { rollHoard } from "./treasure.js";
+import { h } from "./dom.js";
 
 const GIVEN_KEY = "lantern.dm.given";
 const GIVEN_CAP = 40;
 let hooks = null;
 let lastHoard = null;
-
-function h(tag, props = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === "class") node.className = value;
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  for (const child of (Array.isArray(children) ? children : [children]).flat()) {
-    if (child == null || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-  }
-  return node;
-}
 
 function hexKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, "0")).join("");
