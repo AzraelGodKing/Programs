@@ -150,7 +150,6 @@ private fun AppRoot(
     var screen by rememberSaveable { mutableStateOf(Screen.LIST) }
     var draft by rememberSaveable { mutableStateOf("") }
     var claudeDraft by rememberSaveable { mutableStateOf("") }
-    // Where Claude settings returns to.
     var settingsReturn by rememberSaveable { mutableStateOf(Screen.LIST) }
     val openClaudeSettings = { from: Screen -> settingsReturn = from; screen = Screen.CLAUDE_SETTINGS }
     val cabinet by vm.cabinet.collectAsState()
@@ -168,11 +167,9 @@ private fun AppRoot(
     val recipePhoto: RecipePhotoViewModel = viewModel(factory = RecipePhotoViewModel.Factory)
     // A Claude app reply copying out a recipe photo, shared into the app; the photo screen reads it.
     var photoReply by rememberSaveable { mutableStateOf<String?>(null) }
-    // A screenshot shared into the app; the photo screen reads it.
     var photoShared by remember { mutableStateOf<Uri?>(null) }
     val reel: ReelViewModel = viewModel(factory = ReelViewModel.Factory)
     val dash: DashViewModel = viewModel(factory = DashViewModel.Factory)
-    // Where the sodium tracker returns to.
     var sodiumReturn by rememberSaveable { mutableStateOf(Screen.LIST) }
 
     LaunchedEffect(sharedText) {

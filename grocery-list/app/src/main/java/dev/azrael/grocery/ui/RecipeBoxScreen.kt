@@ -171,9 +171,6 @@ fun RecipeBoxScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Recipe box") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                },
                 actions = {
                     IconButton(onClick = { pickNotes.launch(arrayOf("text/*", "application/octet-stream")) }) {
                         Icon(Icons.Default.FileOpen, "Import recipe notes (.md)")

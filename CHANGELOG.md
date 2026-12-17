@@ -37,6 +37,7 @@
 
 ### Changed
 
+- Grocery List's Cabinet, Recipe box and Meal plan tabs no longer show a Back arrow. The bottom bar switches tabs; the system back button still returns to the List.
 - The Programs table lists AutoClicker.
 - The player seat, the DM screen, and the spectator page share one `h` helper for DOM nodes.
 - The Dungeon Master's name and the table reaction set live in one module the Worker and the pages share.

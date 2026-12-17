@@ -31,10 +31,6 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
     /** What you buy most over the last 90 days, for Buy again. */
     val usual: Flow<List<Usual>> = purchaseDao.observeUsual(System.currentTimeMillis() - 90L * DAY_MS, 12)
 
-    /** Spent on priced lines since the first of this month. */
-    val spentThisMonth: Flow<Double> =
-        purchaseDao.observeSpent(LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
-
     /** Adds recipe ingredients, folding each into a matching unchecked line when the units allow. */
     suspend fun addIngredients(ingredients: List<ParsedIngredient>, source: String?) = db.withTransaction {
         ingredients.forEach { addOne(it.name, it.quantity, it.unit, it.note, source) }
@@ -213,9 +209,6 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
         cabinetDao.delete(item)
         addOne(item.name, null, null, null, null, item.category)
     }
-
-    /** Bought it: every checked line goes into the Cabinet and off the list. Returns how many moved. */
-    suspend fun moveCheckedToCabinet(): Int = confirmBought(dao.getChecked().map { it.id }.toSet())
 
     /**
      * You confirmed you bought these lines: each goes into the Cabinet with its amount (a package size
