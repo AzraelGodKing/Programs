@@ -114,6 +114,8 @@ internal static class AppSettingsStore
     private static void MapLegacyFixedPosition(string json, AppSettings settings)
     {
         using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            return;
         if (doc.RootElement.TryGetProperty("UsePoints", out _))
             return;
         if (doc.RootElement.TryGetProperty("FixedPosition", out var legacy) &&
