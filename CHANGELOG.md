@@ -40,6 +40,11 @@
 
 ### Changed
 
+- AutoClicker runs on .NET 10. .NET 8 reached end of support on November 10, 2026.
+- AutoClicker has unit tests for settings loading (legacy fields, clamping, presets) and position jitter, and CI runs them. Pushing a tag such as `autoclicker-v1.2.0` publishes a GitHub Release with a zipped single-file exe.
+- Grocery List keeps the Claude API key encrypted with a key held in the Android Keystore. A key saved by an older version is encrypted the first time the app reads it, and the plain copy is removed.
+- Grocery List's Kotlin is checked with ktlint in CI, and the PR check and release workflows share one build action.
+- GitHub Actions moved to the Node 24 versions (checkout v7, setup-java v6, setup-dotnet v6, upload-artifact v7, setup-gradle v6, action-gh-release v3) in the Grocery List and AutoClicker workflows. Dependabot opens weekly grouped updates for Gradle, NuGet and Actions.
 - Grocery List's Cabinet, Recipe box and Meal plan tabs no longer show a Back arrow. The bottom bar switches tabs; the system back button still returns to the List.
 - The Programs table lists AutoClicker.
 - The player seat, the DM screen, and the spectator page share one `h` helper for DOM nodes.
