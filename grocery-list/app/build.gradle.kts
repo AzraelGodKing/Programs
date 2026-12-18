@@ -102,7 +102,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
     implementation("com.google.mlkit:language-id:17.0.6")
     implementation("com.google.mlkit:translate:17.0.3")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM unit tests (Android's copy is a stub off-device).
