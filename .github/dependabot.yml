@@ -1,0 +1,33 @@
+version: 2
+
+# Lantern's npm packages are left out for now.
+updates:
+  - package-ecosystem: gradle
+    directory: /grocery-list
+    schedule:
+      interval: weekly
+    groups:
+      androidx-and-compose:
+        patterns: ["androidx.*"]
+      kotlin-and-build:
+        patterns: ["org.jetbrains.kotlin*", "com.android.*", "com.google.devtools.ksp*"]
+
+  - package-ecosystem: nuget
+    directories:
+      - /autoclicker
+      - /autoclicker/AutoClicker.Tests
+    schedule:
+      interval: weekly
+    groups:
+      test-packages:
+        patterns: ["xunit*", "Microsoft.NET.Test.Sdk"]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/grocery-list-build
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
