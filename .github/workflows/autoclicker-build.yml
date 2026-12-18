@@ -39,7 +39,7 @@ jobs:
         run: dotnet build -c Release
 
       - name: Test
-        run: dotnet test AutoClicker.Tests -c Release
+        run: dotnet test --project AutoClicker.Tests -c Release
 
       - name: Publish win-x64 single-file
         if: startsWith(github.ref, 'refs/tags/')

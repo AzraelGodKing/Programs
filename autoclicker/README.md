@@ -26,7 +26,7 @@ The executable is under `bin\Release\net10.0-windows\AutoClicker.exe`.
 ### Tests
 
 ```powershell
-dotnet test AutoClicker.Tests
+dotnet test --project AutoClicker.Tests
 ```
 
 ### Releases
