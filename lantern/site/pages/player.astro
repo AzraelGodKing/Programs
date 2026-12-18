@@ -1,18 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lantern — player</title>
-  <meta name="description" content="The player seat: build a character in steps, roll, keep private drafts, and talk or whisper at the table.">
-  <meta name="theme-color" content="#14110e">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/lantern-192.png">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body class="player-page">
-  <script>
+---
+import Shell from "../layouts/Shell.astro";
+import Icon from "../components/Icon.astro";
+import { playerPalette } from "../lib/palette.js";
+---
+<Shell
+  title="Lantern — player"
+  description="The player seat: build a character in steps, roll, keep private drafts, and talk or whisper at the table."
+  role="player"
+  chip="Player"
+  bodyClass="player-page"
+  palette={playerPalette}
+>
+  <script is:inline slot="boot">
     // Fold the join form before the first paint when this browser already has a seat, so the page doesn't jump.
     try {
       var seat = JSON.parse(localStorage.getItem("lantern.seat") || "{}");
@@ -21,29 +20,29 @@
       if (localStorage.getItem("lantern.motion") === "reduced") document.documentElement.dataset.motion = "reduced";
     } catch (e) {}
   </script>
-  <a class="skip" href="#main">Skip to the table</a>
-  <header class="top">
-    <div class="brand">
-      <svg class="mark" viewBox="0 0 48 64" aria-hidden="true">
-        <path fill="currentColor" d="M22 2h4v8h-4z"/>
-        <rect x="14" y="8" width="20" height="6" rx="1" fill="currentColor"/>
-        <path class="glass" d="M16 16h16l6 10v14l-6 10H16l-6-10V26z"/>
-        <path class="bars" d="M24 24v16M18 32h12"/>
-      </svg>
-      <div>
-        <h1>Lantern</h1>
-        <p class="brand-tag">A light for the table</p>
-        <p class="role-chip">Player</p>
-      </div>
-    </div>
-    <div class="head-actions">
-      <button type="button" class="text-btn" id="open-roster" data-action="open-roster" hidden>Characters</button>
-      <button type="button" class="text-btn xcard-btn" id="xcard" data-action="xcard" hidden title="Pause the scene, no questions asked">X-card</button>
-      <button type="button" class="text-btn" id="text-size">Text: normal</button>
-      <button type="button" class="text-btn" data-action="open-keys" aria-keyshortcuts="?">Keys and display</button>
-      <a class="text-btn" href="/">Change seat</a>
-    </div>
-  </header>
+
+  <nav class="tabs ln-nav" role="tablist" aria-label="Tools" slot="rail">
+      <button type="button" role="tab" id="tab-dice" data-action="tab" data-tab="dice" aria-controls="panel-dice" aria-selected="true"><Icon name="dices" /><span class="ln-label" data-short="Dice">Dice</span></button>
+      <button type="button" role="tab" id="tab-order" data-action="tab" data-tab="order" aria-haspopup="dialog" aria-controls="module-order" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="swords" /><span class="ln-label" data-short="Initiative">Roll for initiative</span></button>
+      <button type="button" role="tab" id="tab-character" data-action="tab" data-tab="character" aria-haspopup="dialog" aria-controls="module-pack" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="backpack" /><span class="ln-label" data-short="Pack">Pack</span></button>
+      <button type="button" role="tab" id="tab-notes" data-action="tab" data-tab="notes" aria-haspopup="dialog" aria-controls="module-notes" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="notebook-pen" /><span class="ln-label" data-short="Notes">Notes</span></button>
+      <button type="button" role="tab" id="tab-table" data-action="tab" data-tab="table" aria-haspopup="dialog" aria-controls="module-table" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="messages-square" /><span class="ln-label" data-short="Table">Table</span></button>
+      <button type="button" role="tab" id="tab-party" data-action="tab" data-tab="party" aria-haspopup="dialog" aria-controls="module-party" aria-expanded="false" aria-selected="false" tabindex="-1"><Icon name="users" /><span class="ln-label" data-short="Party">Party</span></button>
+  </nav>
+  <Fragment slot="rail">
+    <button type="button" class="ln-nav-extra map-open" id="open-map" aria-haspopup="dialog" aria-controls="map-dialog" hidden><Icon name="map" /><span class="ln-label" data-short="Map">Battle map</span></button>
+  </Fragment>
+
+  <Fragment slot="pinned">
+    <button type="button" class="ln-tool xcard-btn" id="xcard" data-action="xcard" hidden title="Pause the scene, no questions asked">X-card</button>
+  </Fragment>
+
+  <Fragment slot="tools">
+    <button type="button" class="ln-tool" id="open-roster" data-action="open-roster" hidden>Characters</button>
+    <button type="button" class="ln-tool" id="text-size">Text: normal</button>
+    <button type="button" class="ln-tool" data-action="open-keys" aria-keyshortcuts="?">Keys and display</button>
+    <a class="ln-tool" href="/">Change seat</a>
+  </Fragment>
 
   <div class="seat-wrap">
   <section class="seat" aria-label="Your seat">
@@ -107,15 +106,6 @@
         <button type="button" class="text-btn" data-action="skip-ask">Not now</button>
       </div>
     </div>
-    <nav class="tabs" role="tablist" aria-label="Tools">
-      <button type="button" role="tab" id="tab-dice" data-action="tab" data-tab="dice" aria-controls="panel-dice" aria-selected="true">Dice</button>
-      <button type="button" role="tab" id="tab-order" data-action="tab" data-tab="order" aria-haspopup="dialog" aria-controls="module-order" aria-expanded="false" aria-selected="false" tabindex="-1">Roll for initiative</button>
-      <button type="button" role="tab" id="tab-character" data-action="tab" data-tab="character" aria-haspopup="dialog" aria-controls="module-pack" aria-expanded="false" aria-selected="false" tabindex="-1">Pack</button>
-      <button type="button" role="tab" id="tab-notes" data-action="tab" data-tab="notes" aria-haspopup="dialog" aria-controls="module-notes" aria-expanded="false" aria-selected="false" tabindex="-1">Notes</button>
-      <button type="button" role="tab" id="tab-table" data-action="tab" data-tab="table" aria-haspopup="dialog" aria-controls="module-table" aria-expanded="false" aria-selected="false" tabindex="-1">Table</button>
-      <button type="button" role="tab" id="tab-party" data-action="tab" data-tab="party" aria-haspopup="dialog" aria-controls="module-party" aria-expanded="false" aria-selected="false" tabindex="-1">Party</button>
-    </nav>
-    <button type="button" class="btn map-open" id="open-map" aria-haspopup="dialog" aria-controls="map-dialog" hidden>Battle map</button>
     <section class="wick" aria-label="Light sources">
       <p id="flame-live" class="sr-only" aria-live="polite"></p>
       <div id="flames" class="flames"></div>
@@ -378,6 +368,8 @@
     <p>Press <kbd>?</kbd> for keyboard keys. Roll for initiative, the pack, notes, and the table open over the dice. Prompts and the encounter budget are on the Dungeon Master screen.</p>
   </footer>
   <noscript><p class="noscript">Lantern needs JavaScript. It still keeps the night on this computer, not on a server.</p></noscript>
+
+  <Fragment slot="after">
   <dialog id="module-order" class="gear-dialog module-dialog" aria-labelledby="order-heading">
     <section role="tabpanel" id="panel-order" aria-labelledby="tab-order" data-module-panel="order">
       <div class="module-head">
@@ -667,6 +659,6 @@
       <div id="gear-sell" class="stack"></div>
     </div>
   </dialog>
-  <script type="module" src="src/app.js"></script>
-</body>
-</html>
+  <script is:inline type="module" src="/src/app.js"></script>
+  </Fragment>
+</Shell>

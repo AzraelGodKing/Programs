@@ -13,9 +13,13 @@ npm test
 npm start
 ```
 
-Open http://localhost:5173 and choose a side.
+`npm start` builds the pages into `lantern/dist` and serves them. Open http://localhost:5173 and choose a side.
 
 The player seat is http://localhost:5173/player.html. The DM screen is http://localhost:5173/dm.html. Open a table, read the four-character code aloud or show the QR code beside it, and keep the DM secret on the screen that opened it. Each player joins with their name and receives a seat token stored in that browser. Whispers, shop changes, and asked rolls are accepted only from the token that owns the seat. The DM sees every seat: the character and what they carry, rolls and what they were for, the shared order, hit points, lights, and scratch notes. The party sits in a row, with passive Perception and Insight, armor class, conditions, exhaustion, and the light closest to going out. The newest call stays on screen, and the log can be narrowed to rolls. Notes, sparks, party levels, and creature groups stay with that table code. A week without a visit clears the shared table. Play alone opens a character in this browser and never calls the table. The shared table lives in the memory of that server, so restarting it starts a new night. The local server and the Worker use the same room rules.
+
+## How the pages are built
+
+The pages are Astro (`site/pages`), with the same stack as azraelsmods.com: Vue islands for the Ctrl+K jump list and the theme menu, Tailwind CSS v4 without its reset, Fraunces and Inter self-hosted, and Lucide icons inlined at build time. Every page shares one shell (`site/layouts/Shell.astro`): a side rail of modules on wide screens that lies flat as a bottom bar on phones, and a top bar of tools that folds into More on phones. The table logic is still the plain ES modules in `src/`. The Worker and the tests import them directly, and the build copies them to `dist/src` unchanged. The build also writes `dist/sw.js` with the files the offline copy keeps. Themes are Ember, Midnight, and Parchment. Auto picks Ember for players and Midnight for the DM. Every colour reads the variables in `site/styles/tokens.css`. The build needs Node 22.12 or newer.
 
 A merge to main runs the Buildkite pipeline `lantern`. That pipeline tests this repository, then deploys the Worker and these pages to https://lantern.azraelsmods.com. The deploy agent needs `CLOUDFLARE_API_TOKEN`.
 

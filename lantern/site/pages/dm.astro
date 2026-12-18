@@ -1,39 +1,40 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lantern — DM screen</title>
-  <meta name="description" content="Watch the party, every roll, the order, the lights, and your own notes at a Lantern table.">
-  <meta name="theme-color" content="#10141a">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/lantern-192.png">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body class="dm-page">
-  <a class="skip" href="#dm-main">Skip to the table</a>
+---
+import Shell from "../layouts/Shell.astro";
+import Icon from "../components/Icon.astro";
+import { dmPalette } from "../lib/palette.js";
+---
+<Shell
+  title="Lantern — DM screen"
+  description="Watch the party, every roll, the order, the lights, and your own notes at a Lantern table."
+  role="dm"
+  chip="Dungeon Master"
+  tag="Behind the screen"
+  bodyClass="dm-page"
+  skip="#dm-main"
+  palette={dmPalette}
+>
+  <div class="module-bar ln-nav" role="toolbar" aria-label="Modules" slot="rail">
+    <button type="button" class="ln-navbtn" data-module="order" aria-haspopup="dialog" aria-controls="module-order" aria-expanded="false"><Icon name="swords" /><span class="ln-label">Order</span></button>
+    <button type="button" class="ln-navbtn" data-module="shop" aria-haspopup="dialog" aria-controls="module-shop" aria-expanded="false"><Icon name="store" /><span class="ln-label">Shop <span id="shop-summary" class="summary-note"></span></span></button>
+    <button type="button" class="ln-navbtn" data-module="spark" aria-haspopup="dialog" aria-controls="module-spark" aria-expanded="false"><Icon name="sparkles" /><span class="ln-label">Spark</span></button>
+    <button type="button" class="ln-navbtn" data-module="threat" aria-haspopup="dialog" aria-controls="module-threat" aria-expanded="false"><Icon name="skull" /><span class="ln-label">Threat</span></button>
+    <button type="button" class="ln-navbtn" data-module="notes" aria-haspopup="dialog" aria-controls="module-notes" aria-expanded="false"><Icon name="notebook-pen" /><span class="ln-label">Notes</span></button>
+    <button type="button" class="ln-navbtn" data-module="library" aria-haspopup="dialog" aria-controls="module-library" aria-expanded="false"><Icon name="book-open" /><span class="ln-label">Library</span></button>
+    <button type="button" class="ln-navbtn" data-module="packs" aria-haspopup="dialog" aria-controls="module-packs" aria-expanded="false"><Icon name="backpack" /><span class="ln-label">Packs</span></button>
+    <button type="button" class="ln-navbtn" data-module="rewards" aria-haspopup="dialog" aria-controls="module-rewards" aria-expanded="false"><Icon name="gift" /><span class="ln-label">Rewards</span></button>
+    <button type="button" class="ln-navbtn" data-module="story" aria-haspopup="dialog" aria-controls="module-story" aria-expanded="false"><Icon name="scroll-text" /><span class="ln-label">Story</span></button>
+    <button type="button" class="ln-navbtn" data-module="map" aria-haspopup="dialog" aria-controls="module-map" aria-expanded="false"><Icon name="map" /><span class="ln-label">Map</span></button>
+    <button type="button" class="ln-navbtn" data-module="table" aria-haspopup="dialog" aria-controls="module-table" aria-expanded="false"><Icon name="layout-dashboard" /><span class="ln-label">Table</span></button>
+  </div>
+
+  <Fragment slot="tools">
+    <button type="button" class="ln-tool" id="text-size">Text: normal</button>
+    <button type="button" class="ln-tool" id="open-keys" aria-keyshortcuts="?">Keys</button>
+    <a class="ln-tool" href="/">Change seat</a>
+  </Fragment>
+
+
   <div class="dm-shell">
-    <header class="dm-head">
-      <div class="brand">
-        <svg class="mark" viewBox="0 0 48 64" aria-hidden="true">
-          <path fill="currentColor" d="M22 2h4v8h-4z"/>
-          <rect x="14" y="8" width="20" height="6" rx="1" fill="currentColor"/>
-          <path class="glass" d="M16 16h16l6 10v14l-6 10H16l-6-10V26z"/>
-          <path class="bars" d="M24 24v16M18 32h12"/>
-        </svg>
-        <div>
-          <h1>Lantern</h1>
-          <p class="brand-tag">The whole table, from this side</p>
-          <p class="role-chip">Dungeon Master</p>
-        </div>
-      </div>
-      <div class="head-actions">
-        <button type="button" class="text-btn" id="text-size">Text: normal</button>
-        <button type="button" class="text-btn" id="open-keys" aria-keyshortcuts="?">Keys</button>
-        <a class="text-btn" href="/">Change seat</a>
-      </div>
-    </header>
 
     <main id="gate" class="gate">
       <h2>Open a table</h2>
@@ -88,19 +89,6 @@
       </div>
 
       <div class="dm-toolbar">
-      <div class="module-bar" role="toolbar" aria-label="Modules">
-        <button type="button" class="btn" data-module="order" aria-haspopup="dialog" aria-controls="module-order" aria-expanded="false">Order</button>
-        <button type="button" class="btn" data-module="shop" aria-haspopup="dialog" aria-controls="module-shop" aria-expanded="false">Shop <span id="shop-summary" class="summary-note"></span></button>
-        <button type="button" class="btn" data-module="spark" aria-haspopup="dialog" aria-controls="module-spark" aria-expanded="false">Spark</button>
-        <button type="button" class="btn" data-module="threat" aria-haspopup="dialog" aria-controls="module-threat" aria-expanded="false">Threat</button>
-        <button type="button" class="btn" data-module="notes" aria-haspopup="dialog" aria-controls="module-notes" aria-expanded="false">Notes</button>
-        <button type="button" class="btn" data-module="library" aria-haspopup="dialog" aria-controls="module-library" aria-expanded="false">Library</button>
-        <button type="button" class="btn" data-module="packs" aria-haspopup="dialog" aria-controls="module-packs" aria-expanded="false">Packs</button>
-        <button type="button" class="btn" data-module="rewards" aria-haspopup="dialog" aria-controls="module-rewards" aria-expanded="false">Rewards</button>
-        <button type="button" class="btn" data-module="story" aria-haspopup="dialog" aria-controls="module-story" aria-expanded="false">Story</button>
-        <button type="button" class="btn" data-module="map" aria-haspopup="dialog" aria-controls="module-map" aria-expanded="false">Map</button>
-        <button type="button" class="btn" data-module="table" aria-haspopup="dialog" aria-controls="module-table" aria-expanded="false">Table</button>
-      </div>
       <div id="dm-layouts" class="chip-row layout-row" role="group" aria-label="Screen layouts"></div>
       </div>
 
@@ -165,6 +153,8 @@
       </div>
     </main>
   </div>
+
+  <Fragment slot="after">
   <dialog id="module-order" class="gear-dialog module-dialog" aria-labelledby="order-title">
     <div class="module-head">
       <h2 id="order-title">Order</h2>
@@ -785,6 +775,6 @@
       <dt><kbd>Esc</kbd></dt><dd>Close it</dd>
     </dl>
   </dialog>
-  <script type="module" src="src/dm.js"></script>
-</body>
-</html>
+  <script is:inline type="module" src="/src/dm.js"></script>
+  </Fragment>
+</Shell>
