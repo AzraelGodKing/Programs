@@ -22,8 +22,8 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -66,11 +66,11 @@ import dev.azrael.grocery.parse.CombinedLine
 import dev.azrael.grocery.parse.MealPlan
 import dev.azrael.grocery.parse.Servings
 import dev.azrael.grocery.parse.formatAmount
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val monthDay = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
 
@@ -133,7 +133,10 @@ fun MealPlanScreen(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Clear this week") },
-                                onClick = { menuOpen = false; confirmClear = true },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmClear = true
+                                },
                                 enabled = planned.isNotEmpty(),
                             )
                         }
@@ -239,7 +242,10 @@ fun MealPlanScreen(
                 title = recipe.title,
                 initial = entry.servings,
                 onDismiss = { editing = null },
-                onSave = { n -> editing = null; vm.updatePlanned(entry.copy(servings = n)) },
+                onSave = { n ->
+                    editing = null
+                    vm.updatePlanned(entry.copy(servings = n))
+                },
             )
         }
     }
@@ -264,7 +270,10 @@ fun MealPlanScreen(
             title = { Text("Clear this week?") },
             text = { Text("Every meal planned for this week comes off the plan. Your recipes and list stay.") },
             confirmButton = {
-                TextButton(onClick = { confirmClear = false; vm.clearWeek() }) { Text("Clear") }
+                TextButton(onClick = {
+                    confirmClear = false
+                    vm.clearWeek()
+                }) { Text("Clear") }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
@@ -315,7 +324,13 @@ private fun DayCard(
                     Text(
                         "Serves ${entry.servings}" + if (entry.cookedAt != null) " · cooked" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (entry.cookedAt != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (entry.cookedAt !=
+                            null
+                        ) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
                 if (entry.cookedAt != null) {

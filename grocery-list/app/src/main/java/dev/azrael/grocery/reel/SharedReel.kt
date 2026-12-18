@@ -50,6 +50,7 @@ object SharedReel {
     private val META = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE)
     private val ATTR = Regex("([a-zA-Z:_-]+)\\s*=\\s*(\"[^\"]*\"|'[^']*')")
     private val TITLE = Regex("<title[^>]*>([^<]*)</title>", RegexOption.IGNORE_CASE)
+
     /** The post text Facebook sometimes embeds in the page's JSON. */
     private val POST_TEXT = Regex("\"message\"\\s*:\\s*\\{\\s*\"text\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 
@@ -117,7 +118,9 @@ object SharedReel {
         while (i < text.length) {
             val c = text[i]
             if (c != '\\' || i + 1 >= text.length) {
-                out.append(c); i++; continue
+                out.append(c)
+                i++
+                continue
             }
             when (val n = text[i + 1]) {
                 'n' -> out.append('\n')
@@ -128,7 +131,9 @@ object SharedReel {
                     val hex = text.substring(i + 2, minOf(i + 6, text.length))
                     val code = hex.takeIf { it.length == 4 }?.toIntOrNull(16)
                     if (code != null) {
-                        out.append(code.toChar()); i += 6; continue
+                        out.append(code.toChar())
+                        i += 6
+                        continue
                     }
                     out.append(n)
                 }
@@ -158,7 +163,8 @@ object SharedReel {
         "^(just now|yesterday|\\d+ ?(s|m|h|d|w|y|min|mins|hr|hrs|sec|secs|minutes?|hours?|days?|weeks?|years?)( ago)?)$",
         RegexOption.IGNORE_CASE,
     )
-    private val repliesLine = Regex("^(view|see|hide) (all |more |previous )?\\d* ?(more )?(repl(y|ies)|comments?)$", RegexOption.IGNORE_CASE)
+    private val repliesLine =
+        Regex("^(view|see|hide) (all |more |previous )?\\d* ?(more )?(repl(y|ies)|comments?)$", RegexOption.IGNORE_CASE)
 
     /**
      * Tidies the text of a reel's page as shown in the app (caption, then comments): drops Facebook's

@@ -37,6 +37,7 @@ class AskClaudeViewModel(val settings: ClaudeSettings, private val nano: () -> G
     val keyTest: StateFlow<KeyTestState> = _keyTest.asStateFlow()
 
     private val _nanoStatus = MutableStateFlow<NanoStatus>(NanoStatus.Checking)
+
     /** Gemini Nano's state on this phone; refreshed by [checkNano]. */
     val nanoStatus: StateFlow<NanoStatus> = _nanoStatus.asStateFlow()
 

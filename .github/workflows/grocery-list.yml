@@ -9,6 +9,7 @@ on:
     paths:
       - "grocery-list/**"
       - ".github/workflows/grocery-list.yml"
+      - ".github/actions/grocery-list-build/**"
   workflow_dispatch:
 
 permissions:
@@ -23,22 +24,14 @@ jobs:
       run:
         working-directory: grocery-list
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Unit tests and APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - uses: ./.github/actions/grocery-list-build
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk grocery-list-${{ github.run_number }}.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: grocery-list-apk
           path: grocery-list/grocery-list-${{ github.run_number }}.apk
@@ -46,7 +39,7 @@ jobs:
       # On main, publish a release so the APK can be downloaded straight from the phone.
       - name: Publish release
         if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: grocery-list-build-${{ github.run_number }}
           name: Grocery List build ${{ github.run_number }}

@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 sealed interface ReelState {
     data object Empty : ReelState
     data class Loading(val link: String) : ReelState
+
     /**
      * [caption] is what was found (may be ""), ready to edit. [problem] says why nothing was found, when
      * nothing was.

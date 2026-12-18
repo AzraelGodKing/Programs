@@ -1,7 +1,7 @@
 package dev.azrael.grocery.barcode
 
-import org.json.JSONObject
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 /** How salty a packaged food is, from its label. */
 enum class SodiumLevel(val label: String) {

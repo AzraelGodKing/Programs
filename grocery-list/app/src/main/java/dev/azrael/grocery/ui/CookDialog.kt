@@ -89,7 +89,13 @@ fun CookDialog(
                             Text(
                                 "$before → $after · for ${itemSteps.joinToString(", ") { it.ingredient }}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (last.use == Stock.Use.UsedUp) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (last.use ==
+                                    Stock.Use.UsedUp
+                                ) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     }

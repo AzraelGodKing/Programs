@@ -8,18 +8,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,22 +33,22 @@ import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -79,14 +79,14 @@ import dev.azrael.grocery.data.CabinetItem
 import dev.azrael.grocery.data.Recipe
 import dev.azrael.grocery.parse.Pantry
 import dev.azrael.grocery.parse.ParsedIngredient
-import dev.azrael.grocery.parse.Stock
 import dev.azrael.grocery.parse.Servings
+import dev.azrael.grocery.parse.Stock
 import dev.azrael.grocery.parse.formatAmount
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 
 /** Ingredients of [recipe] scaled to [servings], with the ones the Cabinet already covers left out. */
 private fun toBuy(recipe: Recipe, servings: Int, onHand: Map<String, Pantry.OnHand>): List<ParsedIngredient> =
@@ -131,7 +131,10 @@ fun RecipeBoxScreen(
             onHand = onHand,
             vm = vm,
             onBack = { openId = null },
-            onAdded = { openId = null; onAddedToList() },
+            onAdded = {
+                openId = null
+                onAddedToList()
+            },
         )
         return
     }
@@ -344,7 +347,10 @@ private fun RecipeDetail(
             recipe = recipe,
             ingredients = scaled,
             onClose = { cookMode = false },
-            onCooked = { cookMode = false; cooking = true },
+            onCooked = {
+                cookMode = false
+                cooking = true
+            },
         )
         return
     }
@@ -366,7 +372,10 @@ private fun RecipeDetail(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Delete recipe") },
-                                onClick = { menuOpen = false; confirmDelete = true },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmDelete = true
+                                },
                             )
                         }
                     }
@@ -382,7 +391,10 @@ private fun RecipeDetail(
                     OutlinedButton(onClick = { cooking = true }) { Text("Cooked it") }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = { vm.addRecipeToList(recipe, selected); onAdded() },
+                        onClick = {
+                            vm.addRecipeToList(recipe, selected)
+                            onAdded()
+                        },
                         enabled = selected.isNotEmpty(),
                         modifier = Modifier.weight(1f),
                     ) {
@@ -511,7 +523,11 @@ private fun RecipeDetail(
             title = { Text("Delete ${recipe.title}?") },
             text = { Text("It comes out of the recipe box. Anything already on the grocery list stays.") },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; vm.deleteRecipe(recipe); onBack() }) { Text("Delete") }
+                TextButton(onClick = {
+                    confirmDelete = false
+                    vm.deleteRecipe(recipe)
+                    onBack()
+                }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )

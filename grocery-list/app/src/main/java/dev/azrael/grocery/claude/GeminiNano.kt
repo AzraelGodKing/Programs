@@ -17,8 +17,10 @@ import kotlinx.coroutines.CancellationException
 /** Whether Gemini Nano can run on this phone right now. */
 sealed interface NanoStatus {
     data object Checking : NanoStatus
+
     /** The phone doesn't support it, or AICore hasn't been set up or updated yet. */
     data object Unavailable : NanoStatus
+
     /** Supported, but the model isn't on the phone yet. */
     data object Downloadable : NanoStatus
     data class Downloading(val downloaded: Long = 0, val total: Long = 0) : NanoStatus

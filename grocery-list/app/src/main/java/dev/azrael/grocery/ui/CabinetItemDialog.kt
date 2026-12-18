@@ -23,11 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.azrael.grocery.data.CabinetItem
+import dev.azrael.grocery.parse.Expiry
 import dev.azrael.grocery.parse.Quantities
 import dev.azrael.grocery.parse.Stock
 import dev.azrael.grocery.parse.Units
 import java.time.LocalDate
-import dev.azrael.grocery.parse.Expiry
 
 /** A Cabinet item's details: how much is left, whether it's a staple, and its expiry date. */
 @Composable

@@ -18,6 +18,7 @@ object CookSteps {
     )
     private val bullet = Regex("^\\s*(?:[-*•·▢□☐◦✓✔]+|\\d+[.)]|step\\s*\\d+[:.)]?)\\s*", RegexOption.IGNORE_CASE)
     private val markup = Regex("[#*_`]+")
+
     /** "Option 2: Rotisserie chicken", "For the sauce" and similar sub-headings without a full stop. */
     private val subHeading = Regex("^(option|part|variation|version|for the)\\b[^.!?]*$", RegexOption.IGNORE_CASE)
 

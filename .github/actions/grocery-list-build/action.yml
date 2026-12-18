@@ -1,0 +1,30 @@
+name: Grocery List build
+description: Lint, unit-test and build the Grocery List debug APK. Run actions/checkout first.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - uses: gradle/actions/setup-gradle@v6
+
+    # ktlint is pinned by version and checksum. Rules live in grocery-list/.editorconfig.
+    - name: Lint
+      shell: bash
+      working-directory: grocery-list
+      env:
+        KTLINT_VERSION: 2.0.0
+        KTLINT_SHA256: 863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/ktlint" "https://github.com/pinterest/ktlint/releases/download/$KTLINT_VERSION/ktlint"
+        echo "$KTLINT_SHA256  $RUNNER_TEMP/ktlint" | sha256sum -c -
+        chmod +x "$RUNNER_TEMP/ktlint"
+        "$RUNNER_TEMP/ktlint" "app/src/**/*.kt" "*.kts" "app/*.kts"
+
+    - name: Unit tests and APK
+      shell: bash
+      working-directory: grocery-list
+      run: ./gradlew --no-daemon testDebugUnitTest assembleDebug

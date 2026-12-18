@@ -49,8 +49,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.azrael.grocery.nutrition.Dash
 import dev.azrael.grocery.tracker.LogFoodDialog
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Scan a product's barcode, look up its label on Open Food Facts, flag how salty it is for DASH,

@@ -71,11 +71,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.azrael.grocery.data.FoodLogEntry
 import dev.azrael.grocery.nutrition.Dash
 import dev.azrael.grocery.parse.Quantities
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** Daily sodium and potassium against DASH targets. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,7 +115,10 @@ fun SodiumScreen(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Daily sodium limit: ${Dash.mg(limit)} mg") },
-                                onClick = { menuOpen = false; pickLimit = true },
+                                onClick = {
+                                    menuOpen = false
+                                    pickLimit = true
+                                },
                             )
                         }
                     }

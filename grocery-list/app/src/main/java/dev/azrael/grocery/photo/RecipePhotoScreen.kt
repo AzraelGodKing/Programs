@@ -151,7 +151,10 @@ fun RecipePhotoScreen(
             if (review != null) {
                 Surface(tonalElevation = 3.dp) {
                     Button(
-                        onClick = { onUse(edited.trim()); vm.reset() },
+                        onClick = {
+                            onUse(edited.trim())
+                            vm.reset()
+                        },
                         enabled = edited.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
                     ) { Text("Use this recipe") }
@@ -320,7 +323,10 @@ private fun ScriptPicker(script: Script, onPick: (Script) -> Unit) {
         TextButton(onClick = { open = true }) { Text("Alphabet: ${script.label}") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Script.entries.forEach {
-                DropdownMenuItem(text = { Text(it.label) }, onClick = { onPick(it); open = false })
+                DropdownMenuItem(text = { Text(it.label) }, onClick = {
+                    onPick(it)
+                    open = false
+                })
             }
         }
     }
@@ -335,10 +341,14 @@ private fun LanguagePicker(current: String?, onPick: (String) -> Unit) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("English (don't translate)") }, onClick = {
-                onPick(RecipePhotoViewModel.ENGLISH); open = false
+                onPick(RecipePhotoViewModel.ENGLISH)
+                open = false
             })
             OnDeviceReader.translatableLanguages.forEach { (tag, name) ->
-                DropdownMenuItem(text = { Text(name) }, onClick = { onPick(tag); open = false })
+                DropdownMenuItem(text = { Text(name) }, onClick = {
+                    onPick(tag)
+                    open = false
+                })
             }
         }
     }
@@ -362,7 +372,10 @@ private fun PasteReply(
         )
         Row {
             TextButton(onClick = { clipboard.getText()?.text?.let(onChange) }) { Text("Paste from clipboard") }
-            TextButton(onClick = { vm.onReplyText(text); onChange("") }, enabled = text.isNotBlank()) { Text("Check the recipe") }
+            TextButton(onClick = {
+                vm.onReplyText(text)
+                onChange("")
+            }, enabled = text.isNotBlank()) { Text("Check the recipe") }
         }
     }
 }

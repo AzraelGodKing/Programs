@@ -24,10 +24,12 @@ import kotlinx.coroutines.withContext
 
 sealed interface PhotoState {
     data object Start : PhotoState
+
     /** Claude app mode: the photo went to the Claude app; waiting for its reply to come back. */
     data class SentToApp(val photo: Uri) : PhotoState
     data class Working(val step: String) : PhotoState
     data class Review(val reading: RecipeReading, val byAi: Boolean, val photo: Uri?) : PhotoState
+
     /** [photo] is kept so the user can retry with the on-device reader. */
     data class Failed(val message: String, val photo: Uri?) : PhotoState
 }

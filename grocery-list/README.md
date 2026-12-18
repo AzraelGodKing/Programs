@@ -49,6 +49,13 @@ cd grocery-list
 
 The APK lands in `app/build/outputs/apk/debug/`.
 
+Kotlin style is checked with [ktlint](https://pinterest.github.io/ktlint/) 2.0.0, the same version CI uses. The rules are in `.editorconfig`. From this folder:
+
+```
+ktlint "app/src/**/*.kt" "*.kts" "app/*.kts"      # check
+ktlint -F "app/src/**/*.kt" "*.kts" "app/*.kts"   # fix what it can
+```
+
 ## Code map
 
 - `parse/`: plain Kotlin, no Android: `IngredientParser`, units and conversions, merge rules, store-section rules, Cabinet matching. Unit tests in `app/src/test`.

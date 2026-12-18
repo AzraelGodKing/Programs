@@ -184,7 +184,10 @@ fun CabinetScreen(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Empty the Cabinet") },
-                                onClick = { menuOpen = false; confirmClear = true },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmClear = true
+                                },
                                 enabled = !items.isNullOrEmpty(),
                             )
                         }
@@ -291,7 +294,10 @@ fun CabinetScreen(
                 editingId = null
                 vm.saveCabinetItem(editingItem, q, u, staple)
             },
-            onSetExpiry = { editingId = null; datingId = editingItem.id },
+            onSetExpiry = {
+                editingId = null
+                datingId = editingItem.id
+            },
         )
     }
 
@@ -301,7 +307,10 @@ fun CabinetScreen(
             title = { Text("Empty the Cabinet?") },
             text = { Text("This removes everything you've marked as on hand. Your grocery list stays as it is.") },
             confirmButton = {
-                TextButton(onClick = { confirmClear = false; vm.clearCabinet() }) { Text("Empty") }
+                TextButton(onClick = {
+                    confirmClear = false
+                    vm.clearCabinet()
+                }) { Text("Empty") }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
