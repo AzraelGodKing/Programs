@@ -90,7 +90,7 @@ dependencies {
     implementation("com.anthropic:anthropic-java:3.8.0")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.19.4")
     // Gemini Nano on the phone through Android AICore (optional, free, on supported devices only).
-    implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
     // Barcode scanning through Google Play services: its own camera screen, no camera permission needed.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // Recipe photos: on-device text recognition through Play services (models download once, keeping the
