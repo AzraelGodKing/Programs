@@ -6,12 +6,14 @@ on:
     paths:
       - "lantern/**"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/lantern.yml"
   pull_request:
     branches: [ main ]
     paths:
       - "lantern/**"
       - "package.json"
+      - "package-lock.json"
       - ".github/workflows/lantern.yml"
 
 permissions:
@@ -29,5 +31,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install
+        run: npm ci
+
       - name: Test
         run: npm test
+
+      - name: Build pages
+        run: npm run build

@@ -8,7 +8,8 @@ import { handleRequest } from "./worker/router.js";
 import { memoryStorage } from "./worker/memory-storage.js";
 import { TableRoom } from "./worker/room.js";
 
-const ROOT = fileURLToPath(new URL(".", import.meta.url));
+// Pages are served from the Astro build. Run `npm run build` first (`npm start` does).
+const ROOT = fileURLToPath(new URL("./dist/", import.meta.url));
 const PORT = Number(process.env.PORT || 5173);
 const rooms = new Map();
 
@@ -22,6 +23,7 @@ const TYPES = {
   ".png": "image/png",
   ".webmanifest": "application/manifest+json",
   ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
 };
 
 
