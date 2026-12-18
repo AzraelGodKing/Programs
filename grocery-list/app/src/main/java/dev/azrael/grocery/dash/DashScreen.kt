@@ -101,12 +101,21 @@ fun DashScreen(
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (day != today) {
-                                DropdownMenuItem(text = { Text("Go to today") }, onClick = { menuOpen = false; vm.goToToday() })
+                                DropdownMenuItem(text = { Text("Go to today") }, onClick = {
+                                    menuOpen = false
+                                    vm.goToToday()
+                                })
                             }
-                            DropdownMenuItem(text = { Text("Sodium tracker") }, onClick = { menuOpen = false; onOpenSodium() })
+                            DropdownMenuItem(text = { Text("Sodium tracker") }, onClick = {
+                                menuOpen = false
+                                onOpenSodium()
+                            })
                             DropdownMenuItem(
                                 text = { Text("Clear this day") },
-                                onClick = { menuOpen = false; confirmClear = true },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmClear = true
+                                },
                                 enabled = log[day].orEmpty().isNotEmpty(),
                             )
                         }
@@ -192,7 +201,12 @@ fun DashScreen(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear ${dayLabel(day, today).lowercase()}?") },
             text = { Text("This removes every serving counted on this day.") },
-            confirmButton = { TextButton(onClick = { confirmClear = false; vm.clearDay() }) { Text("Clear") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    vm.clearDay()
+                }) { Text("Clear") }
+            },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
     }
@@ -224,7 +238,13 @@ private fun ScoreCard(score: Int, streak: Int, next: DashGroup?, dashDay: Boolea
                     Icon(
                         Icons.Default.LocalFireDepartment,
                         null,
-                        tint = if (streak > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f),
+                        tint = if (streak >
+                            0
+                        ) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
+                        },
                     )
                     Text(
                         when (streak) {
@@ -240,7 +260,9 @@ private fun ScoreCard(score: Int, streak: Int, next: DashGroup?, dashDay: Boolea
                     when {
                         dashDay && next == null -> "Every goal met. A perfect DASH day!"
                         dashDay -> "Daily goals met. ${next!!.emoji} ${next.label} still need servings this week."
-                        next != null -> "Next up: ${next.emoji} ${next.label.lowercase()}. ${next.serving.replaceFirstChar { it.uppercase() }}."
+                        next != null -> "Next up: ${next.emoji} ${next.label.lowercase()}. ${next.serving.replaceFirstChar {
+                            it.uppercase()
+                        }}."
                         else -> "Watch the limits below to make it a DASH day."
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -383,4 +405,3 @@ private fun dayLabel(day: Long, today: Long): String = when (day) {
     today - 1 -> "Yesterday"
     else -> LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
 }
-

@@ -16,22 +16,38 @@ enum class DashGroup(
     val limit: Boolean,
     val serving: String,
 ) {
-    VEGETABLES("Vegetables", "🥦", 4, 5, weekly = false, limit = false,
-        serving = "1 cup raw leafy greens, or ½ cup cut-up raw or cooked vegetables"),
-    FRUITS("Fruits", "🍎", 4, 5, weekly = false, limit = false,
-        serving = "1 medium fruit, ¼ cup dried fruit, or ½ cup fresh, frozen or canned fruit"),
-    GRAINS("Whole grains", "🌾", 6, 8, weekly = false, limit = false,
-        serving = "1 slice whole-wheat bread, 1 oz dry cereal, or ½ cup cooked rice, pasta or oats"),
-    DAIRY("Low-fat dairy", "🥛", 2, 3, weekly = false, limit = false,
-        serving = "1 cup fat-free or low-fat milk or yogurt, or 1½ oz cheese"),
-    PROTEIN("Lean meat, poultry, fish", "🐟", 0, 6, weekly = false, limit = true,
-        serving = "1 oz cooked meat, poultry or fish, or 1 egg"),
-    FATS("Fats & oils", "🫒", 0, 3, weekly = false, limit = true,
-        serving = "1 tsp soft margarine or vegetable oil, 1 Tbsp mayo, or 2 Tbsp salad dressing"),
-    NUTS("Nuts, seeds, legumes", "🥜", 4, 5, weekly = true, limit = false,
-        serving = "⅓ cup nuts, 2 Tbsp peanut butter or seeds, or ½ cup cooked beans or lentils"),
-    SWEETS("Sweets", "🍯", 0, 5, weekly = true, limit = true,
-        serving = "1 Tbsp sugar, jelly or jam, ½ cup sorbet, or 1 cup lemonade");
+    VEGETABLES(
+        "Vegetables", "🥦", 4, 5, weekly = false, limit = false,
+        serving = "1 cup raw leafy greens, or ½ cup cut-up raw or cooked vegetables"
+    ),
+    FRUITS(
+        "Fruits", "🍎", 4, 5, weekly = false, limit = false,
+        serving = "1 medium fruit, ¼ cup dried fruit, or ½ cup fresh, frozen or canned fruit"
+    ),
+    GRAINS(
+        "Whole grains", "🌾", 6, 8, weekly = false, limit = false,
+        serving = "1 slice whole-wheat bread, 1 oz dry cereal, or ½ cup cooked rice, pasta or oats"
+    ),
+    DAIRY(
+        "Low-fat dairy", "🥛", 2, 3, weekly = false, limit = false,
+        serving = "1 cup fat-free or low-fat milk or yogurt, or 1½ oz cheese"
+    ),
+    PROTEIN(
+        "Lean meat, poultry, fish", "🐟", 0, 6, weekly = false, limit = true,
+        serving = "1 oz cooked meat, poultry or fish, or 1 egg"
+    ),
+    FATS(
+        "Fats & oils", "🫒", 0, 3, weekly = false, limit = true,
+        serving = "1 tsp soft margarine or vegetable oil, 1 Tbsp mayo, or 2 Tbsp salad dressing"
+    ),
+    NUTS(
+        "Nuts, seeds, legumes", "🥜", 4, 5, weekly = true, limit = false,
+        serving = "⅓ cup nuts, 2 Tbsp peanut butter or seeds, or ½ cup cooked beans or lentils"
+    ),
+    SWEETS(
+        "Sweets", "🍯", 0, 5, weekly = true, limit = true,
+        serving = "1 Tbsp sugar, jelly or jam, ½ cup sorbet, or 1 cup lemonade"
+    );
 
     /** "4–5 a day", "6 or fewer a day", "5 or fewer a week". */
     val targetLabel: String
@@ -89,7 +105,10 @@ object DashDay {
     fun streak(log: DashLog, today: Long): Int {
         var day = if (isDashDay(log, today)) today else today - 1
         var n = 0
-        while (isDashDay(log, day)) { n++; day-- }
+        while (isDashDay(log, day)) {
+            n++
+            day--
+        }
         return n
     }
 

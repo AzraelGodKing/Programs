@@ -22,8 +22,11 @@ data class DashVerdict(
             if (uncounted > 0) " (estimate; $uncounted line${if (uncounted == 1) "" else "s"} not counted)" else " (estimate)"
         if (fits) return "DASH check: looks DASH friendly, $salt."
         val reasons = buildList {
-            if (tooSalty) add("$salt, over the ${DashCheck.SODIUM_PER_SERVING_MG} mg a meal DASH aims for")
-            else add(salt)
+            if (tooSalty) {
+                add("$salt, over the ${DashCheck.SODIUM_PER_SERVING_MG} mg a meal DASH aims for")
+            } else {
+                add(salt)
+            }
             if (heavyIngredients.isNotEmpty()) add("heavy on ${heavyIngredients.joinToString(", ")}")
         }
         return "DASH check: not DASH as written. ${reasons.joinToString("; ").replaceFirstChar { it.uppercase() }}."
@@ -36,6 +39,7 @@ object DashCheck {
     const val SODIUM_PER_SERVING_MG = 600
 
     private const val RED_MEAT = "red meat"
+
     /** About 4 oz cooked; DASH allows up to 6 oz of lean meat a day. */
     private const val RED_MEAT_PER_SERVING_G = 115.0
 
@@ -60,8 +64,10 @@ object DashCheck {
         "butter" to "butter",
         "cream cheese" to "cream cheese",
     )
+
     /** Lighter versions that don't count as heavy. */
     private val lighter = listOf("light", "reduced fat", "low fat", "fat free", "nonfat", "turkey", "chicken")
+
     /** Not the ingredient the word suggests. */
     private val notReally = listOf("peanut butter", "almond butter", "seasoning", "bouillon", "broth", "stock")
 

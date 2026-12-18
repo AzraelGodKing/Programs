@@ -111,7 +111,10 @@ fun ClaudeSettingsScreen(vm: AskClaudeViewModel, onBack: () -> Unit) {
                         .fillMaxWidth()
                         .selectable(
                             selected = config.mode == mode,
-                            onClick = { vm.settings.setMode(mode); vm.clearKeyTest() },
+                            onClick = {
+                                vm.settings.setMode(mode)
+                                vm.clearKeyTest()
+                            },
                             role = Role.RadioButton,
                         )
                         .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -163,7 +166,10 @@ fun ClaudeSettingsScreen(vm: AskClaudeViewModel, onBack: () -> Unit) {
                 )
                 OutlinedTextField(
                     value = config.apiKey,
-                    onValueChange = { vm.settings.setApiKey(it); vm.clearKeyTest() },
+                    onValueChange = {
+                        vm.settings.setApiKey(it)
+                        vm.clearKeyTest()
+                    },
                     label = { Text("sk-ant-…") },
                     singleLine = true,
                     visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
@@ -186,7 +192,10 @@ fun ClaudeSettingsScreen(vm: AskClaudeViewModel, onBack: () -> Unit) {
                         Text("Get a key")
                     }
                     if (config.hasKey) {
-                        TextButton(onClick = { vm.settings.setApiKey(""); vm.clearKeyTest() }) { Text("Remove key") }
+                        TextButton(onClick = {
+                            vm.settings.setApiKey("")
+                            vm.clearKeyTest()
+                        }) { Text("Remove key") }
                     }
                 }
                 Row(
@@ -202,8 +211,10 @@ fun ClaudeSettingsScreen(vm: AskClaudeViewModel, onBack: () -> Unit) {
                         KeyTestState.Idle -> Unit
                         KeyTestState.Testing -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         KeyTestState.Ok -> Text("Key works", color = MaterialTheme.colorScheme.primary)
-                        is KeyTestState.Failed -> Text(t.message, color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall)
+                        is KeyTestState.Failed -> Text(
+                            t.message, color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
 
@@ -219,7 +230,10 @@ fun ClaudeSettingsScreen(vm: AskClaudeViewModel, onBack: () -> Unit) {
                             .fillMaxWidth()
                             .selectable(
                                 selected = config.model == model,
-                                onClick = { vm.settings.setModel(model); vm.clearKeyTest() },
+                                onClick = {
+                                    vm.settings.setModel(model)
+                                    vm.clearKeyTest()
+                                },
                                 role = Role.RadioButton,
                             )
                             .padding(horizontal = 8.dp, vertical = 4.dp),

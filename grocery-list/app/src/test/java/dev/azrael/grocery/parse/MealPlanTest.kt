@@ -1,8 +1,8 @@
 package dev.azrael.grocery.parse
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalDate
 
 class MealPlanTest {
     private fun ing(q: Double?, unit: String?, name: String) = ParsedIngredient(name, q, unit, null, name)

@@ -1,9 +1,9 @@
 package dev.azrael.grocery.barcode
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Looks a barcode up on Open Food Facts. Sends only the barcode; no account or key. */
 object OpenFoodFactsClient {

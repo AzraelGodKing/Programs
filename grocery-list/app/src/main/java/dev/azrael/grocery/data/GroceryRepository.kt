@@ -14,8 +14,8 @@ import dev.azrael.grocery.parse.NameKey
 import dev.azrael.grocery.parse.ParsedIngredient
 import dev.azrael.grocery.parse.ShelfLife
 import dev.azrael.grocery.parse.Stock
-import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 
 class GroceryRepository(private val db: GroceryDatabase, private val layout: StoreLayout? = null) {
     private val dao = db.groceryDao()
@@ -287,7 +287,13 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
             val fresh = cabinetItemFor(name, Category.OTHER.name)
             val existing = cabinetDao.findByKey(fresh.key)
             val expires = LocalDate.now().plusDays(days.toLong()).toEpochDay()
-            if (existing == null) cabinetDao.insert(fresh.copy(expiresOn = expires)) else cabinetDao.update(existing.copy(expiresOn = expires))
+            if (existing ==
+                null
+            ) {
+                cabinetDao.insert(fresh.copy(expiresOn = expires))
+            } else {
+                cabinetDao.update(existing.copy(expiresOn = expires))
+            }
         }
         planned?.let { mealPlanDao.update(it.copy(cookedAt = System.currentTimeMillis())) }
         CookResult(usedUp, restocked, updated)
@@ -304,6 +310,7 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
         recipeDao.insert(Recipe(title = title.trim(), servings = servings.coerceAtLeast(1), text = text.trim()))
 
     suspend fun updateRecipe(recipe: Recipe) = recipeDao.update(recipe)
+
     /** Also takes the recipe off the meal plan. */
     suspend fun deleteRecipe(recipe: Recipe) = db.withTransaction {
         mealPlanDao.deleteForRecipe(recipe.id)

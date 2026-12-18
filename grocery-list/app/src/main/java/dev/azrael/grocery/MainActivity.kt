@@ -69,8 +69,10 @@ import dev.azrael.grocery.update.UpdateViewModel
 class MainActivity : ComponentActivity() {
     /** Recipe text shared into the app from another app (browser, notes, etc.). */
     private var sharedText by mutableStateOf<String?>(null)
+
     /** An image shared into the app (a screenshot of a recipe), read on the recipe photo screen. */
     private var sharedImage by mutableStateOf<Uri?>(null)
+
     /** Set when the expiry reminder was tapped. */
     private var openCabinet by mutableStateOf(false)
 
@@ -121,7 +123,21 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen {
-    LIST, ADD_RECIPE, CABINET, ASK_CLAUDE, CLAUDE_SETTINGS, CABINET_SCAN, RECIPE_BOX, SODIUM, LOG_RECIPE, BARCODE, MEAL_PLAN, STORE_LAYOUT, RECIPE_PHOTO, REEL, DASH,
+    LIST,
+    ADD_RECIPE,
+    CABINET,
+    ASK_CLAUDE,
+    CLAUDE_SETTINGS,
+    CABINET_SCAN,
+    RECIPE_BOX,
+    SODIUM,
+    LOG_RECIPE,
+    BARCODE,
+    MEAL_PLAN,
+    STORE_LAYOUT,
+    RECIPE_PHOTO,
+    REEL,
+    DASH,
 }
 
 /** The screens on the bottom bar. Everything else opens on top of one of these. */
@@ -151,7 +167,10 @@ private fun AppRoot(
     var draft by rememberSaveable { mutableStateOf("") }
     var claudeDraft by rememberSaveable { mutableStateOf("") }
     var settingsReturn by rememberSaveable { mutableStateOf(Screen.LIST) }
-    val openClaudeSettings = { from: Screen -> settingsReturn = from; screen = Screen.CLAUDE_SETTINGS }
+    val openClaudeSettings = { from: Screen ->
+        settingsReturn = from
+        screen = Screen.CLAUDE_SETTINGS
+    }
     val cabinet by vm.cabinet.collectAsState()
     val cabinetKeys = remember(cabinet) { cabinet.orEmpty().map { it.key }.toSet() }
     val scan: CabinetScanViewModel = viewModel(factory = CabinetScanViewModel.Factory)
@@ -217,7 +236,10 @@ private fun AppRoot(
                 onOpenStoreLayout = { screen = Screen.STORE_LAYOUT },
                 claudeEnabled = claudeConfig.enabled,
                 onAskClaude = { screen = Screen.ASK_CLAUDE },
-                onOpenSodium = { sodiumReturn = Screen.LIST; screen = Screen.SODIUM },
+                onOpenSodium = {
+                    sodiumReturn = Screen.LIST
+                    screen = Screen.SODIUM
+                },
                 onClaudeSettings = { openClaudeSettings(Screen.LIST) },
                 versionLabel = "Version ${updates.versionName} (build ${updates.currentBuild})",
             )
@@ -343,7 +365,10 @@ private fun AppRoot(
             Screen.DASH -> DashScreen(
                 vm = dash,
                 onBack = { screen = Screen.LIST },
-                onOpenSodium = { sodiumReturn = Screen.DASH; screen = Screen.SODIUM },
+                onOpenSodium = {
+                    sodiumReturn = Screen.DASH
+                    screen = Screen.SODIUM
+                },
             )
             Screen.SODIUM -> SodiumScreen(
                 vm = tracker,

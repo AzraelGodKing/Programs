@@ -13,19 +13,19 @@ import dev.azrael.grocery.data.MealPlanEntry
 import dev.azrael.grocery.data.Recipe
 import dev.azrael.grocery.data.StoreLayout
 import dev.azrael.grocery.data.Usual
-import dev.azrael.grocery.parse.Stock
 import dev.azrael.grocery.parse.CombinedLine
 import dev.azrael.grocery.parse.MarkdownRecipe
 import dev.azrael.grocery.parse.MealPlan
 import dev.azrael.grocery.parse.ParsedIngredient
+import dev.azrael.grocery.parse.Stock
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLayout) : ViewModel() {
     /** null until the database has loaded, so the UI doesn't flash the empty state. */
@@ -91,6 +91,7 @@ class GroceryViewModel(private val repo: GroceryRepository, val layout: StoreLay
         launch { repo.addIngredients(ingredients, source) }
 
     fun addToCabinet(name: String) = launch { repo.addToCabinet(name) }
+
     /** "8 oz cream cheese" goes in with its amount. */
     fun addToCabinetText(text: String) = launch { repo.addToCabinetText(text) }
     fun saveCabinetItem(item: CabinetItem, quantity: Double?, unit: String?, staple: Boolean) =

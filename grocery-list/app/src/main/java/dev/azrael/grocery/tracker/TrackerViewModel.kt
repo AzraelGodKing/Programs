@@ -9,6 +9,8 @@ import dev.azrael.grocery.GroceryApp
 import dev.azrael.grocery.data.DayTotal
 import dev.azrael.grocery.data.FoodLogDao
 import dev.azrael.grocery.data.FoodLogEntry
+import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,8 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackerViewModel(private val log: FoodLogDao, val settings: TrackerSettings) : ViewModel() {
@@ -51,7 +51,10 @@ class TrackerViewModel(private val log: FoodLogDao, val settings: TrackerSetting
             potassiumMg = potassiumPerServing?.let { (it * servings).roundToInt() },
             servings = servings,
         )
-        viewModelScope.launch { log.insert(entry); onDone() }
+        viewModelScope.launch {
+            log.insert(entry)
+            onDone()
+        }
     }
 
     fun delete(entry: FoodLogEntry) = viewModelScope.launch { log.delete(entry) }

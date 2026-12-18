@@ -59,12 +59,16 @@ object Stock {
     sealed interface Use {
         /** Some is left, in the unit the Cabinet keeps it in. */
         data class Left(val remaining: Amount) : Use
+
         /** All of it (or near enough) went into the dish. */
         data object UsedUp : Use
+
         /** The Cabinet doesn't know how much there is, so nothing changes. */
         data object NotTracked : Use
+
         /** The recipe gives no amount ("salt to taste"), so nothing changes. */
         data object NoAmount : Use
+
         /** The units can't be compared (recipe says 1 lb, Cabinet has 2 cans), so nothing changes. */
         data object CantCompare : Use
     }
@@ -96,8 +100,10 @@ object Stock {
     enum class Cover {
         /** Enough in the Cabinet for the recipe. */
         ENOUGH,
+
         /** Some, but less than the recipe needs. */
         SOME,
+
         /** In the Cabinet, but the amounts can't be compared or aren't known: counts as on hand. */
         ON_HAND,
     }
@@ -114,7 +120,8 @@ object Stock {
     fun tidy(amount: Amount): Amount {
         var q = amount.quantity ?: return amount
         var u = amount.unit
-        val demotions = mapOf("lb" to "oz", "kg" to "g", "l" to "ml", "gallon" to "quart", "quart" to "cup", "cup" to "tbsp", "tbsp" to "tsp")
+        val demotions =
+            mapOf("lb" to "oz", "kg" to "g", "l" to "ml", "gallon" to "quart", "quart" to "cup", "cup" to "tbsp", "tbsp" to "tsp")
         val below = mapOf("lb" to 1.0, "kg" to 1.0, "l" to 1.0, "gallon" to 1.0, "quart" to 1.0, "cup" to 0.25, "tbsp" to 1.0)
         while (true) {
             val next = demotions[u] ?: break
@@ -169,7 +176,8 @@ object Stock {
                 Use.UsedUp -> current[item.id] = Amount(0.0, before.unit)
                 else -> Unit
             }
-            steps += Step(listOf(formatAmount(ing.quantity, ing.unit), ing.name).filter { it.isNotEmpty() }.joinToString(" "), item, use, before)
+            steps +=
+                Step(listOf(formatAmount(ing.quantity, ing.unit), ing.name).filter { it.isNotEmpty() }.joinToString(" "), item, use, before)
         }
         return steps
     }

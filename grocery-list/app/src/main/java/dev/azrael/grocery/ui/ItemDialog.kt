@@ -10,9 +10,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -130,10 +130,16 @@ fun ItemDialog(
                     }
                     DropdownMenu(expanded = pickerOpen, onDismissRequest = { pickerOpen = false }) {
                         if (initial == null) {
-                            DropdownMenuItem(text = { Text("Auto") }, onClick = { category = null; pickerOpen = false })
+                            DropdownMenuItem(text = { Text("Auto") }, onClick = {
+                                category = null
+                                pickerOpen = false
+                            })
                         }
                         Category.entries.forEach { c ->
-                            DropdownMenuItem(text = { Text(c.label) }, onClick = { category = c; pickerOpen = false })
+                            DropdownMenuItem(text = { Text(c.label) }, onClick = {
+                                category = c
+                                pickerOpen = false
+                            })
                         }
                     }
                 }

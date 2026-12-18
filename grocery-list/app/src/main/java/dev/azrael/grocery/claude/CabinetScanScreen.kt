@@ -128,7 +128,10 @@ fun CabinetScanScreen(
             if (review != null) {
                 Surface(tonalElevation = 3.dp) {
                     Button(
-                        onClick = { onAdd(selected); vm.reset() },
+                        onClick = {
+                            onAdd(selected)
+                            vm.reset()
+                        },
                         enabled = selected.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp),
                     ) { Text(if (selected.isEmpty()) "Nothing selected" else "Add ${selected.size} to Cabinet") }
@@ -255,7 +258,10 @@ private fun PasteReply(
         )
         Row {
             TextButton(onClick = { clipboard.getText()?.text?.let(onChange) }) { Text("Paste from clipboard") }
-            TextButton(onClick = { vm.onReplyText(text); onChange("") }, enabled = text.isNotBlank()) { Text("Review items") }
+            TextButton(onClick = {
+                vm.onReplyText(text)
+                onChange("")
+            }, enabled = text.isNotBlank()) { Text("Review items") }
         }
     }
 }

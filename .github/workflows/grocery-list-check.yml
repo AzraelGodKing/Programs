@@ -8,6 +8,7 @@ on:
     paths:
       - "grocery-list/**"
       - ".github/workflows/grocery-list.yml"
+      - ".github/actions/grocery-list-build/**"
       - ".github/workflows/grocery-list-check.yml"
 
 permissions:
@@ -22,19 +23,11 @@ jobs:
       run:
         working-directory: grocery-list
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
+      - uses: ./.github/actions/grocery-list-build
 
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Unit tests and APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
-
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: grocery-list-pr-apk
           path: grocery-list/app/build/outputs/apk/debug/app-debug.apk

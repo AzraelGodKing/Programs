@@ -86,7 +86,10 @@ fun ReelScreen(
         return
     }
 
-    val back = { vm.reset(); onBack() }
+    val back = {
+        vm.reset()
+        onBack()
+    }
     BackHandler(onBack = back)
 
     Scaffold(

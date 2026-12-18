@@ -1,11 +1,11 @@
 package dev.azrael.grocery.dash
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 class DashDayTest {
     private val monday = LocalDate.of(2026, 11, 9).toEpochDay()
@@ -41,7 +41,8 @@ class DashDayTest {
     }
 
     @Test fun weeklyGroupsAddUpAcrossTheWeek() {
-        val log = mapOf(monday to mapOf(DashGroup.NUTS to 2), monday + 3 to mapOf(DashGroup.NUTS to 2), monday + 7 to mapOf(DashGroup.NUTS to 9))
+        val log =
+            mapOf(monday to mapOf(DashGroup.NUTS to 2), monday + 3 to mapOf(DashGroup.NUTS to 2), monday + 7 to mapOf(DashGroup.NUTS to 9))
         assertEquals(4, DashDay.countFor(log, monday + 5, DashGroup.NUTS))
         assertEquals(9, DashDay.countFor(log, monday + 7, DashGroup.NUTS))
     }

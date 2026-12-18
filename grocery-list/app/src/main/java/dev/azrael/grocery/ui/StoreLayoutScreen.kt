@@ -59,11 +59,17 @@ fun StoreLayoutScreen(layout: StoreLayout, onBack: () -> Unit) {
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Reset to the usual order") },
-                                onClick = { menuOpen = false; layout.resetOrder() },
+                                onClick = {
+                                    menuOpen = false
+                                    layout.resetOrder()
+                                },
                             )
                             DropdownMenuItem(
                                 text = { Text("Forget items moved by hand (${order.remembered.size})") },
-                                onClick = { menuOpen = false; layout.forgetRemembered() },
+                                onClick = {
+                                    menuOpen = false
+                                    layout.forgetRemembered()
+                                },
                                 enabled = order.remembered.isNotEmpty(),
                             )
                         }
@@ -94,7 +100,10 @@ fun StoreLayoutScreen(layout: StoreLayout, onBack: () -> Unit) {
                     }
                     OutlinedTextField(
                         value = aisle,
-                        onValueChange = { aisle = it.take(20); layout.setAisle(category, aisle) },
+                        onValueChange = {
+                            aisle = it.take(20)
+                            layout.setAisle(category, aisle)
+                        },
                         placeholder = { Text("Aisle") },
                         singleLine = true,
                         modifier = Modifier.width(110.dp).padding(vertical = 4.dp),

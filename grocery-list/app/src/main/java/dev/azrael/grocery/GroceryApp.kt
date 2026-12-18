@@ -28,6 +28,7 @@ class GroceryApp : Application() {
     val trackerSettings: TrackerSettings by lazy { TrackerSettings(this) }
     val dashStore: DashStore by lazy { DashStore(this) }
     val claudeSettings: ClaudeSettings by lazy { ClaudeSettings(this) }
+
     /** Only created when Gemini Nano is picked in AI settings; lives as long as the app. */
     val nano: GeminiNano by lazy { GeminiNano() }
 

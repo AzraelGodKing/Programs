@@ -58,8 +58,12 @@ data class ClaudeRecipe(
         appendLine(title)
         servings?.let { appendLine("Serves $it") }
         sodiumMgPerServing?.let { appendLine("About $it mg sodium per serving (estimate)") }
-        if (summary.isNotBlank()) { appendLine(); appendLine(summary) }
-        appendLine(); appendLine("Ingredients")
+        if (summary.isNotBlank()) {
+            appendLine()
+            appendLine(summary)
+        }
+        appendLine()
+        appendLine("Ingredients")
         toParsedIngredients().forEach { ing ->
             append("- ")
             append(listOf(formatAmount(ing.quantity, ing.unit), ing.name).filter { it.isNotEmpty() }.joinToString(" "))
@@ -67,12 +71,17 @@ data class ClaudeRecipe(
             appendLine()
         }
         if (steps.isNotEmpty()) {
-            appendLine(); appendLine("Steps")
+            appendLine()
+            appendLine("Steps")
             steps.forEachIndexed { i, s -> appendLine("${i + 1}. $s") }
         }
-        if (dashNotes.isNotBlank()) { appendLine(); appendLine("DASH notes: $dashNotes") }
+        if (dashNotes.isNotBlank()) {
+            appendLine()
+            appendLine("DASH notes: $dashNotes")
+        }
         if (swaps.isNotEmpty()) {
-            appendLine(); appendLine("DASH swaps")
+            appendLine()
+            appendLine("DASH swaps")
             swaps.forEach { appendLine("- Instead of ${it.insteadOf}, use ${it.use}: ${it.why}") }
         }
     }.trim()

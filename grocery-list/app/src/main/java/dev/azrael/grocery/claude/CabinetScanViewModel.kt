@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 sealed interface ScanState {
     /** No photo yet. */
     data object Start : ScanState
+
     /** Claude app mode: the photo was handed to Claude; waiting for the reply to be shared or pasted. */
     data class SentToApp(val photo: Uri) : ScanState
     data object Working : ScanState

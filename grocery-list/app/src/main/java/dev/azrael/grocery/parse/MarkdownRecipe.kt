@@ -43,12 +43,18 @@ object MarkdownRecipe {
             if (h != null) {
                 val level = h.groupValues[1].length
                 val text = inline(h.groupValues[2])
-                if (level == 1 && title == null) { title = text; continue }
+                if (level == 1 && title == null) {
+                    title = text
+                    continue
+                }
                 if (topLevel == 0 || level <= topLevel) {
                     topLevel = level
                     dropping = dropSections.matches(text)
                     inIngredients = ingredientsSection.matches(text)
-                    if (!dropping) { blankLine(out); out += text }
+                    if (!dropping) {
+                        blankLine(out)
+                        out += text
+                    }
                 } else if (!dropping) {
                     blankLine(out)
                     out += text.trimEnd(':') + ":"
@@ -108,8 +114,11 @@ object MarkdownRecipe {
         if (end < 0) return emptyMap<String, String>() to md
         val map = lines.subList(1, end + 1).mapNotNull { l ->
             val i = l.indexOf(':')
-            if (i <= 0 || l.startsWith(" ")) null
-            else l.substring(0, i).trim().lowercase() to l.substring(i + 1).trim().trim('"', '\'')
+            if (i <= 0 || l.startsWith(" ")) {
+                null
+            } else {
+                l.substring(0, i).trim().lowercase() to l.substring(i + 1).trim().trim('"', '\'')
+            }
         }.toMap()
         return map to lines.drop(end + 2).joinToString("\n")
     }
