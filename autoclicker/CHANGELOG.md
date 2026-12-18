@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Targets **.NET 10** (LTS). .NET 8 reached end of support on November 10, 2026. Version 1.2.0.
+
+### Added
+
+- Unit tests (`AutoClicker.Tests`, xUnit) for settings loading and position jitter. CI runs them on every build.
+- Tags named `autoclicker-v*` publish a GitHub Release with a zipped single-file exe.
+
 ### Removed
 
 - Unused leftovers: `SettingsStore`, `ProfilesStore`, `GlobalHotkey`, `PositionPicker`, `NativeMethods`, and `MouseInput.SendClick`. Live settings, hotkeys, and clicks stay on `AppSettingsStore`, `MainForm`, and `MouseInput`.

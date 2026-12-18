@@ -6,7 +6,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build",
-            "program": "${workspaceFolder}/autoclicker/bin/Debug/net8.0-windows/AutoClicker.exe",
+            "program": "${workspaceFolder}/autoclicker/bin/Debug/net10.0-windows/AutoClicker.exe",
             "cwd": "${workspaceFolder}/autoclicker"
         }
     ]

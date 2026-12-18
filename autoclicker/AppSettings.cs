@@ -79,15 +79,19 @@ internal static class AppSettingsStore
         {
             if (!File.Exists(SettingsFilePath))
                 return new AppSettings();
-            var json = File.ReadAllText(SettingsFilePath);
-            var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
-            MapLegacyFixedPosition(json, settings);
-            return Normalize(settings);
+            return FromJson(File.ReadAllText(SettingsFilePath));
         }
         catch
         {
             return new AppSettings();
         }
+    }
+
+    internal static AppSettings FromJson(string json)
+    {
+        var settings = JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+        MapLegacyFixedPosition(json, settings);
+        return Normalize(settings);
     }
 
     internal static void Save(AppSettings settings)
