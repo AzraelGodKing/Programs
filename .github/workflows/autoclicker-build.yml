@@ -1,10 +1,13 @@
 name: Autoclicker Build
 
+# Tags named autoclicker-v* (for example autoclicker-v1.2.0) publish a GitHub Release with a
+# zipped single-file exe. Plain v* tags still build and upload the workflow artifact.
 on:
   push:
     branches: [ main ]
     tags:
       - "v*"
+      - "autoclicker-v*"
     paths:
       - "autoclicker/**"
       - ".github/workflows/autoclicker-build.yml"
@@ -14,6 +17,9 @@ on:
       - "autoclicker/**"
       - ".github/workflows/autoclicker-build.yml"
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -22,15 +28,18 @@ jobs:
         working-directory: autoclicker
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Build Release
         run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test AutoClicker.Tests -c Release
 
       - name: Publish win-x64 single-file
         if: startsWith(github.ref, 'refs/tags/')
@@ -38,7 +47,39 @@ jobs:
 
       - name: Upload published artifact
         if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AutoClicker-win-x64
-          path: autoclicker/bin/Release/net8.0-windows/win-x64/publish/**
+          path: autoclicker/bin/Release/net10.0-windows/win-x64/publish/**
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/autoclicker-v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: autoclicker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish win-x64 single-file
+        run: dotnet publish -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:DebugType=None /p:DebugSymbols=false
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path bin/Release/net10.0-windows/win-x64/publish/* -DestinationPath AutoClicker-${{ github.ref_name }}-win-x64.zip
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: AutoClicker ${{ github.ref_name }}
+          files: autoclicker/AutoClicker-${{ github.ref_name }}-win-x64.zip
+          make_latest: false

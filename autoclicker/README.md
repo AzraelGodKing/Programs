@@ -5,7 +5,7 @@ Windows desktop app that automates mouse buttons at the cursor or at **saved scr
 ## Requirements
 
 - Windows
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 
 ## Build and run
 
@@ -21,7 +21,17 @@ Release build:
 dotnet build -c Release
 ```
 
-The executable is under `bin\Release\net8.0-windows\AutoClicker.exe`.
+The executable is under `bin\Release\net10.0-windows\AutoClicker.exe`.
+
+### Tests
+
+```powershell
+dotnet test AutoClicker.Tests
+```
+
+### Releases
+
+Push a tag named `autoclicker-v<version>` (for example `autoclicker-v1.2.0`). CI builds, tests, and publishes a GitHub Release with `AutoClicker-<tag>-win-x64.zip`, a self-contained single-file exe.
 
 ### Optional: single-file publish
 
@@ -29,7 +39,7 @@ The executable is under `bin\Release\net8.0-windows\AutoClicker.exe`.
 dotnet publish -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
 ```
 
-Output is under `bin\Release\net8.0-windows\win-x64\publish\`.
+Output is under `bin\Release\net10.0-windows\win-x64\publish\`.
 
 ## Features
 

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWindowsForms>true</UseWindowsForms>
@@ -9,11 +9,17 @@
     <AssemblyName>AutoClicker</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\App.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Company>AutoClicker Project</Company>
     <Product>AutoClicker</Product>
     <Description>Lightweight WinForms autoclicker with configurable hotkeys and click modes.</Description>
+    <!-- The test project lives in a subfolder; keep its files out of the app's default globs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);AutoClicker.Tests/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AutoClicker.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <None Include="Assets\App.ico" />
