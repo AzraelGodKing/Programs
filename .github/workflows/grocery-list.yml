@@ -20,6 +20,11 @@ jobs:
     # Set the repo variable GROCERY_RUNNER to "pc" to build on Azrael's PC, where a Docker runner
     # is started for the job and removed after it. Without the variable, GitHub's runners are used.
     runs-on: ${{ vars.GROCERY_RUNNER == 'pc' && fromJSON('["self-hosted","grocery-pc"]') || 'ubuntu-latest' }}
+    # Builds on Azrael's PC share one Gradle home, so two at once fight over its locks and
+    # half-unpacked Gradle downloads. Run them one at a time there; GitHub's runners don't share.
+    concurrency:
+      group: ${{ vars.GROCERY_RUNNER == 'pc' && 'grocery-pc' || format('grocery-{0}', github.run_id) }}
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: grocery-list

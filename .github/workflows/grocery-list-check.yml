@@ -19,6 +19,11 @@ jobs:
     # PRs from branches in this repo may build on Azrael's PC when GROCERY_RUNNER is "pc".
     # Fork PRs always use GitHub's runners, so outside code never runs on the PC.
     runs-on: ${{ vars.GROCERY_RUNNER == 'pc' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","grocery-pc"]') || 'ubuntu-latest' }}
+    # Builds on Azrael's PC share one Gradle home, so two at once fight over its locks and
+    # half-unpacked Gradle downloads. Run them one at a time there; GitHub's runners don't share.
+    concurrency:
+      group: ${{ vars.GROCERY_RUNNER == 'pc' && 'grocery-pc' || format('grocery-{0}', github.run_id) }}
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: grocery-list
