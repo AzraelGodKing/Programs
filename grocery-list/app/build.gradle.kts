@@ -6,7 +6,13 @@ plugins {
 
 android {
     namespace = "dev.azrael.grocery"
-    compileSdk = 37
+    // Compose 1.13 needs API 37.1 or newer to compile against; 37.2 is what AGP recommends.
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
 
     defaultConfig {
         applicationId = "dev.azrael.grocery"
