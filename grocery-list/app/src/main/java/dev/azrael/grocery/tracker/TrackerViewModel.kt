@@ -58,7 +58,9 @@ class TrackerViewModel(private val log: FoodLogDao, val settings: TrackerSetting
     }
 
     fun delete(entry: FoodLogEntry) = viewModelScope.launch { log.delete(entry) }
-    fun restore(entry: FoodLogEntry) = viewModelScope.launch { log.insert(entry) }
+
+    /** Undoes a delete, under a new id: the screen remembers the old id's row as swiped away and would delete it again. */
+    fun restore(entry: FoodLogEntry) = viewModelScope.launch { log.insert(entry.copy(id = 0)) }
 
     companion object {
         fun today(): Long = LocalDate.now().toEpochDay()

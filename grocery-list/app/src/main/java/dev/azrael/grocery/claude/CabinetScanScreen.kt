@@ -81,14 +81,7 @@ fun CabinetScanScreen(
         if (saved && uri != null) vm.onPhoto(uri, sendToApp)
     }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            // Picked photos belong to another app; copy into our cache so the Claude app can read it too.
-            val copy = Photos.newCaptureUri(context)
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                context.contentResolver.openOutputStream(copy)?.use { input.copyTo(it) }
-            }
-            vm.onPhoto(copy, sendToApp)
-        }
+        if (uri != null) vm.onPickedPhoto(uri, sendToApp)
     }
     fun capture() {
         val uri = Photos.newCaptureUri(context)
@@ -194,14 +187,16 @@ fun CabinetScanScreen(
                         }
                     }
                 }
-                ScanState.Working -> item {
+                ScanState.Opening, ScanState.Working -> item {
                     Column(
                         Modifier.fillMaxWidth().padding(48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         CircularProgressIndicator()
-                        Text("${config.assistant} is looking at the photo…")
+                        Text(
+                            if (s is ScanState.Opening) "Getting the photo…" else "${config.assistant} is looking at the photo…",
+                        )
                         TextButton(onClick = { vm.reset() }) { Text("Cancel") }
                     }
                 }

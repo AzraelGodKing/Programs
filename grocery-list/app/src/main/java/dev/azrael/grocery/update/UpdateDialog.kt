@@ -11,13 +11,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
 
-/** Shows whichever step of the update flow we're in; nothing for Idle/Checking. */
+/** Shows whichever step of the update flow we're in; nothing for Idle or the quiet launch check. */
 @Composable
 fun UpdateDialog(state: UpdateState, currentBuild: Int, vm: UpdateViewModel) {
     when (state) {
-        UpdateState.Idle, UpdateState.Checking -> Unit
+        UpdateState.Idle -> Unit
+        is UpdateState.Checking -> if (state.manual) {
+            AlertDialog(
+                onDismissRequest = vm::dismiss,
+                title = { Text("Checking for updates…") },
+                text = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
+                confirmButton = { TextButton(onClick = vm::dismiss) { Text("Cancel") } },
+            )
+        }
         UpdateState.UpToDate -> AlertDialog(
             onDismissRequest = vm::dismiss,
             title = { Text("You're up to date") },
@@ -35,7 +44,9 @@ fun UpdateDialog(state: UpdateState, currentBuild: Int, vm: UpdateViewModel) {
             dismissButton = { TextButton(onClick = vm::dismiss) { Text("Later") } },
         )
         is UpdateState.Downloading -> AlertDialog(
-            onDismissRequest = {},
+            // Back cancels too, but a stray tap outside shouldn't throw away the download.
+            onDismissRequest = vm::dismiss,
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text("Downloading build ${state.update.build}") },
             text = {
                 Column {
@@ -44,7 +55,7 @@ fun UpdateDialog(state: UpdateState, currentBuild: Int, vm: UpdateViewModel) {
                     Text("${(state.progress * 100).toInt()}%")
                 }
             },
-            confirmButton = {},
+            confirmButton = { TextButton(onClick = vm::dismiss) { Text("Cancel") } },
         )
         is UpdateState.ReadyToInstall -> AlertDialog(
             onDismissRequest = vm::dismiss,

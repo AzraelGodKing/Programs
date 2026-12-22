@@ -7,7 +7,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.azrael.grocery.GroceryApp
 import dev.azrael.grocery.data.GroceryRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +49,10 @@ class BarcodeViewModel(private val repo: GroceryRepository) : ViewModel() {
         job = viewModelScope.launch {
             _state.value = try {
                 OpenFoodFactsClient.lookup(code)?.let { BarcodeState.Found(it) } ?: BarcodeState.NotFound(code)
+            } catch (e: CancellationException) {
+                throw e // a newer scan took over; its result is the one to show
             } catch (e: Exception) {
+                ensureActive()
                 BarcodeState.Failed(code, "Couldn't reach Open Food Facts: ${e.message ?: e.javaClass.simpleName}")
             }
         }

@@ -85,7 +85,12 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
         dao.findUncheckedByKey(NameKey.of(name)).maxByOrNull { it.createdAt }?.let { dao.update(it.copy(price = price)) }
     }
     suspend fun delete(item: GroceryItem) = dao.delete(item)
-    suspend fun restore(item: GroceryItem) { dao.insert(item) }
+
+    /**
+     * Undoes a delete. The line gets a new id: the list remembers the old id's row as swiped away, and would
+     * delete it again as soon as it came back.
+     */
+    suspend fun restore(item: GroceryItem) { dao.insert(item.copy(id = 0)) }
     suspend fun setChecked(item: GroceryItem, checked: Boolean) = dao.setChecked(item.id, checked)
     suspend fun setChecked(id: Long, checked: Boolean) = dao.setChecked(id, checked)
     suspend fun uncheckAll() = dao.uncheckAll()
@@ -201,7 +206,9 @@ class GroceryRepository(private val db: GroceryDatabase, private val layout: Sto
     }
 
     suspend fun removeFromCabinet(item: CabinetItem) = cabinetDao.delete(item)
-    suspend fun restoreToCabinet(item: CabinetItem) { cabinetDao.insert(item) }
+
+    /** Undoes a removal, under a new id for the same reason as [restore]. */
+    suspend fun restoreToCabinet(item: CabinetItem) { cabinetDao.insert(item.copy(id = 0)) }
     suspend fun clearCabinet() = cabinetDao.deleteAll()
 
     /** Ran out of something: takes it out of the Cabinet and puts it on the grocery list. */
