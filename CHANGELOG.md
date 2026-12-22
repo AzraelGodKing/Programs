@@ -135,6 +135,10 @@
 
 ### Fixed
 
+- Grocery List no longer freezes while it opens a photo you pick or share. A large photo, or one that has to download from the cloud first, is fetched in the background with a Cancel button, and one that can't be read shows a message instead of closing the app.
+- Grocery List's update download can be cancelled, with the Cancel button or Back. Check for updates shows that it's checking, and always answers.
+- Undo after swiping something away in Grocery List keeps it. The list, Cabinet and sodium tracker could remove the item again right after Undo.
+- Scanning a second barcode while the first is still being looked up shows the second product, not a false connection error.
 - Offline play includes the shared DOM helper and the name and reaction constants. Returning visitors pick up a new shell.
 - Offline play includes the armor class script. Returning visitors pick up a new shell.
 - Dice buttons render their labels. Rolls and the encounter verdict no longer print an empty "null". A combatant at 0 hit points is marked Down, and adding a creature brings the verdict into view.

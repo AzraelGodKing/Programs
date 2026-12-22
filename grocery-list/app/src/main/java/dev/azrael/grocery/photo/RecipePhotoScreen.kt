@@ -91,19 +91,7 @@ fun RecipePhotoScreen(
         pendingCapture = null
         if (saved && uri != null) onPhoto(uri)
     }
-    // Picked and shared photos belong to another app; copy into our cache so the Claude app can read it too.
-    val onOutsidePhoto: (Uri) -> Unit = { uri ->
-        val copy = try {
-            Photos.newCaptureUri(context).also { copy ->
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    context.contentResolver.openOutputStream(copy)?.use { input.copyTo(it) }
-                }
-            }
-        } catch (e: Exception) {
-            null
-        }
-        if (copy != null) onPhoto(copy) else onPhoto(uri)
-    }
+    val onOutsidePhoto: (Uri) -> Unit = { vm.onOutsidePhoto(it, useAi = aiOn, script = script, sendToApp = sendToApp) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onOutsidePhoto(uri)
     }
