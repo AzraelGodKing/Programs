@@ -44,7 +44,10 @@ public partial class MainForm : Form
     public MainForm()
     {
         InitializeComponent();
-        trayIcon.Icon = (Icon)SystemIcons.Application.Clone();
+        // NotifyIcon disposes its Icon. The exe (ApplicationIcon / Assets/App.ico) is
+        // extracted; SystemIcons.Application is cloned so the shared icon is not disposed.
+        trayIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath)
+            ?? (Icon)SystemIcons.Application.Clone();
         trayIcon.DoubleClick += (_, _) => RestoreFromTray();
         var trayMenu = new ContextMenuStrip(components);
         _trayStartItem = new ToolStripMenuItem("Start", null, (_, _) => Start());
