@@ -4,8 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Tray icon uses the app icon (`Assets/App.ico` via the exe) instead of the generic Windows application icon.
+- CI always runs on `v*` / `autoclicker-v*` tags, even when the tagged commit did not change `autoclicker/` files.
+
 ### Changed
 
+- The GitHub Release job zips the `AutoClicker-win-x64` artifact from the build instead of publishing a second time.
 - Targets **.NET 10** (LTS). .NET 8 reached end of support on November 10, 2026. Version 1.2.0.
 
 ### Added

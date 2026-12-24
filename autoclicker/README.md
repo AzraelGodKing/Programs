@@ -31,7 +31,7 @@ dotnet test --project AutoClicker.Tests
 
 ### Releases
 
-Push a tag named `autoclicker-v<version>` (for example `autoclicker-v1.2.0`). CI builds, tests, and publishes a GitHub Release with `AutoClicker-<tag>-win-x64.zip`, a self-contained single-file exe.
+Push a tag named `autoclicker-v<version>` (for example `autoclicker-v1.2.0`). CI always runs for that tag (even if the tagged commit did not change `autoclicker/` files), builds, tests, and publishes a GitHub Release with `AutoClicker-<tag>-win-x64.zip`, a self-contained single-file exe.
 
 ### Optional: single-file publish
 
