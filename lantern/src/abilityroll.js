@@ -42,17 +42,17 @@ export function cleanRollSettings(raw) {
   return { modes, only: Boolean(value.only) && modes.length > 0 };
 }
 
-export function startD20(rng = Math.random, now = Date.now()) {
+function startD20(rng = Math.random, now = Date.now()) {
   const dice = ROLL_ORDER.map(() => die(20, rng));
   const scores = Object.fromEntries(ROLL_ORDER.map((id, index) => [id, dice[index]]));
   return { mode: "d20", at: now, dice, scores, done: true, end: "rolled" };
 }
 
-export function startD100(rng = Math.random, now = Date.now()) {
+function startD100(rng = Math.random, now = Date.now()) {
   return { mode: "d100", at: now, pool: die(100, rng), scores: null, done: false, end: "" };
 }
 
-export function startCoin(now = Date.now()) {
+function startCoin(now = Date.now()) {
   return {
     mode: "coin",
     at: now,

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "lantern",
   "main": "worker/index.js",
-  "compatibility_date": "2026-10-01",
+  "compatibility_date": "2026-12-23",
   "account_id": "d05dae265db549002979eca48fd26156",
   "workers_dev": true,
   "preview_urls": true,

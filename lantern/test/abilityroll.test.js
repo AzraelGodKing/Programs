@@ -6,9 +6,7 @@ import {
   finishD100,
   flipCoin,
   rollLine,
-  startCoin,
-  startD100,
-  startD20,
+  startRoll,
   stopCoin,
 } from "../src/abilityroll.js";
 
@@ -24,7 +22,7 @@ test("settings keep known modes only, and only means nothing without a mode", ()
 });
 
 test("d20 in order puts six d20s on STR to CHA as rolled", () => {
-  const record = startD20(fixed(0, 0.5, 0.95, 0.25, 0.75, 0.1));
+  const record = startRoll("d20", fixed(0, 0.5, 0.95, 0.25, 0.75, 0.1));
   assert.deepEqual(record.dice, [1, 11, 20, 6, 16, 3]);
   assert.deepEqual(record.scores, { str: 1, dex: 11, con: 20, int: 6, wis: 16, cha: 3 });
   assert.equal(record.done, true);
@@ -32,7 +30,7 @@ test("d20 in order puts six d20s on STR to CHA as rolled", () => {
 });
 
 test("d100 spends every point on top of 1s, none above 20", () => {
-  const record = startD100(fixed(0.295));
+  const record = startRoll("d100", fixed(0.295));
   assert.equal(record.pool, 30);
   assert.equal(checkD100(30, { str: 20, dex: 12, con: 1, int: 1, wis: 1, cha: 1 }).ok, true);
   assert.match(checkD100(30, { str: 20, dex: 5, con: 1, int: 1, wis: 1, cha: 1 }).reason, /points left/);
@@ -45,7 +43,7 @@ test("d100 spends every point on top of 1s, none above 20", () => {
 });
 
 test("coin flip: right is +2, wrong is -2, three wrong in a row ends it", () => {
-  let record = startCoin();
+  let record = startRoll("coin");
   assert.equal(record.scores.str, 10);
   // rng below 0.5 is heads.
   let step = flipCoin(record, "str", "heads", fixed(0.1));
@@ -66,7 +64,7 @@ test("coin flip: right is +2, wrong is -2, three wrong in a row ends it", () => 
 });
 
 test("a right call between misses resets the streak", () => {
-  let record = startCoin();
+  let record = startRoll("coin");
   record = flipCoin(record, "str", "heads", fixed(0.9)).record;
   record = flipCoin(record, "str", "heads", fixed(0.9)).record;
   record = flipCoin(record, "dex", "heads", fixed(0.1)).record;
@@ -76,19 +74,19 @@ test("a right call between misses resets the streak", () => {
 });
 
 test("coin flip ends when a score reaches 2 or 20, or on tap out", () => {
-  let record = startCoin();
+  let record = startRoll("coin");
   for (let i = 0; i < 5; i += 1) record = flipCoin(record, "cha", "tails", fixed(0.9)).record;
   assert.equal(record.scores.cha, 20);
   assert.equal(record.end, "edge");
-  let low = startCoin();
+  let low = startRoll("coin");
   for (const call of ["heads", "tails", "heads", "tails"]) {
     low = flipCoin(low, "wis", call, fixed(call === "heads" ? 0.9 : 0.1)).record;
     if (low.done) break;
   }
   // Two misses, then a third ends it before WIS can reach 2.
   assert.equal(low.end, "misses");
-  const stopped = stopCoin(startCoin());
+  const stopped = stopCoin(startRoll("coin"));
   assert.equal(stopped.record.end, "stopped");
-  assert.equal(flipCoin(startCoin(), "luck", "heads").ok, false);
-  assert.equal(flipCoin(startCoin(), "str", "edge").ok, false);
+  assert.equal(flipCoin(startRoll("coin"), "luck", "heads").ok, false);
+  assert.equal(flipCoin(startRoll("coin"), "str", "edge").ok, false);
 });
