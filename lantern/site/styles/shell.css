@@ -441,7 +441,7 @@ kbd { background: var(--raise-2); border-color: var(--line); color: var(--cream)
 
 .readout,
 .player-board, .dm-talk, .dm-feed, .seat-card, .dm-command, .roster-row, .watch-card,
-.latest-call, .dm-toolbar, .macros, .dice-setup-card, .kit-card, .stack > .card {
+.latest-call, .dm-toolbar, .macros, .stack > .card {
   border-color: var(--line-soft);
   box-shadow: var(--shadow);
 }

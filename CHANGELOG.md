@@ -5,7 +5,7 @@
 ### Added
 
 - Lantern has a new look. Every page shares one shell: a side rail with the seat's tools (Dice, Initiative, Pack, Notes, Table, Party, Battle map) or the DM's modules, with icons, and on a phone the same list as a bottom bar with the extra buttons under More. The home page is rebuilt around two big cards, Sit down and Run the table. Buttons, fields, cards and pop-ups are tidier, and pop-ups slide up from the bottom on a phone. Ctrl+K (Cmd+K) jumps to any module or action. A Theme menu offers Ember, Midnight and Parchment (a light theme); Auto keeps Ember for players and Midnight for the DM. Nothing about how the table works changed: same links, same codes, same saved nights.
-- Lantern is now built with Astro, Vue and Tailwind CSS, like azraelsmods.com. `npm start` builds first. The deploy builds before it uploads, and needs Node 22.12 or newer.
+- Lantern is now built with Astro and Vue, like azraelsmods.com. `npm start` builds first. The deploy builds before it uploads, and needs Node 22.12 or newer.
 
 - Grocery List moves what you bought into the Cabinet. Once something is in the cart, a "Bought these? Put them in the Cabinet" button shows under the cart, and when the last item goes in the cart the app asks by itself. Untick anything you didn't get and it stays in the cart; the rest moves to the Cabinet. Menu → Confirm bought items does the same.
 - Grocery List tracks how much of each thing you have. A bought line keeps its amount in the Cabinet, and a package size counts, so "1 block (8 oz) cream cheese" is 8 oz. Buying more adds on. On a recipe, Cooked it shows what comes out of the Cabinet ("Cream cheese: 8 oz → 4 oz left"), you untick anything you didn't use, and the amounts go down. Used-up items leave the Cabinet, with an Add to list button. Recipes check amounts too: 4 oz left when a recipe needs 8 oz shows "You have 4 oz, not enough" and stays ticked to buy. Tap a Cabinet item to set or fix how much is left. Typing "8 oz cream cheese" in the Cabinet's add box keeps the amount.
@@ -40,6 +40,7 @@
 
 ### Changed
 
+- Lantern's Worker `compatibility_date` is 2026-12-23.
 - AutoClicker runs on .NET 10. .NET 8 reached end of support on November 10, 2026.
 - AutoClicker has unit tests for settings loading (legacy fields, clamping, presets) and position jitter, and CI runs them. Pushing a tag such as `autoclicker-v1.2.0` publishes a GitHub Release with a zipped single-file exe.
 - Grocery List keeps the Claude API key encrypted with a key held in the Android Keystore. A key saved by an older version is encrypted the first time the app reads it, and the plain copy is removed.
@@ -57,6 +58,10 @@
 
 ### Removed
 
+- Unused Tailwind CSS from Lantern. No utility classes were in the markup. The Vite plugin and the `tailwindcss` packages are gone. Pages still use Astro, Vue islands, and `tokens.css` / `legacy.css` / `shell.css`.
+- Unused Lantern header and talk CSS: `.top`, `.brand`, `.brand-tag`, `.dm-head`, `.talk-row`, `.talk-body`, and unused `.dice-setup-card` / `.kit-card` selectors. Live talk still uses `talk-line` / `talk-head`; dice setup still uses `.dice-setup`.
+- Export keywords on `startD20`, `startD100`, and `startCoin`. Tests call `startRoll` instead.
+- Section-banner comments in `library.js`.
 - Export keywords on `GEAR`, `REACTIONS`, `cleanCombatantRecord`, and `pick`. They were only used inside their files.
 - Export keywords on the coin-flip constants and `scoreLine` in `abilityroll.js`. They were only used inside that file.
 - Unused `TOKEN_COLORS`. `MAP_IMAGE_CHARS` stays in the worker but is no longer exported.
