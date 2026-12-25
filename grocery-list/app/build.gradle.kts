@@ -92,7 +92,7 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     // Claude API (optional feature, off by default; the user supplies their own key).
-    implementation("com.anthropic:anthropic-java:3.8.0")
+    implementation("com.anthropic:anthropic-java:3.26.0")
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.19.4")
     // Gemini Nano on the phone through Android AICore (optional, free, on supported devices only).
     implementation("com.google.mlkit:genai-prompt:1.0.0")
