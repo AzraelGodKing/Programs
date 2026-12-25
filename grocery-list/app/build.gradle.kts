@@ -111,5 +111,5 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     // The real org.json for JVM unit tests (Android's copy is a stub off-device).
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
 }
