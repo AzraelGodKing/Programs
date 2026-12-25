@@ -100,7 +100,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // Recipe photos: on-device text recognition through Play services (models download once, keeping the
     // APK small), language detection, and offline translation to English (one ~30 MB model per language).
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.2")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
