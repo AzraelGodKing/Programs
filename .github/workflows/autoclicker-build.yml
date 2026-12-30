@@ -2,20 +2,25 @@ name: Autoclicker Build
 
 # Tags named autoclicker-v* (for example autoclicker-v1.2.0) publish a GitHub Release with a
 # zipped single-file exe. Plain v* tags still build and upload the workflow artifact.
+#
+# Tag pushes are not listed here. GitHub ANDs `paths` with `tags` on the same `push` event on
+# some runners, which skips a release tag whose commit did not touch autoclicker files.
+# autoclicker-tag.yml calls this workflow for v* / autoclicker-v* with no path filter.
+# Branch and PR runs stay path-filtered below.
 on:
   push:
     branches: [ main ]
-    tags:
-      - "v*"
-      - "autoclicker-v*"
     paths:
       - "autoclicker/**"
       - ".github/workflows/autoclicker-build.yml"
+      - ".github/workflows/autoclicker-tag.yml"
   pull_request:
     branches: [ main ]
     paths:
       - "autoclicker/**"
       - ".github/workflows/autoclicker-build.yml"
+      - ".github/workflows/autoclicker-tag.yml"
+  workflow_call:
 
 permissions:
   contents: read
@@ -58,28 +63,20 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
-    defaults:
-      run:
-        working-directory: autoclicker
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Download published artifact
+        uses: actions/download-artifact@v7
         with:
-          dotnet-version: 10.0.x
-
-      - name: Publish win-x64 single-file
-        run: dotnet publish -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:DebugType=None /p:DebugSymbols=false
+          name: AutoClicker-win-x64
+          path: publish
 
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path bin/Release/net10.0-windows/win-x64/publish/* -DestinationPath AutoClicker-${{ github.ref_name }}-win-x64.zip
+        run: Compress-Archive -Path publish/* -DestinationPath AutoClicker-${{ github.ref_name }}-win-x64.zip
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           name: AutoClicker ${{ github.ref_name }}
-          files: autoclicker/AutoClicker-${{ github.ref_name }}-win-x64.zip
+          files: AutoClicker-${{ github.ref_name }}-win-x64.zip
           make_latest: false
