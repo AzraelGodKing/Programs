@@ -16,6 +16,7 @@ import dev.azrael.grocery.claude.Photos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,7 +49,31 @@ class RecipePhotoViewModel(
     val state: StateFlow<PhotoState> = _state.asStateFlow()
     private var job: Job? = null
 
-    /** A photo was taken or picked. */
+    /**
+     * A photo was picked or shared from another app: copies it in off the main thread, then carries on
+     * as [onPhoto].
+     */
+    fun onOutsidePhoto(outside: Uri, useAi: Boolean, script: Script, sendToApp: (Uri) -> Unit) {
+        job?.cancel()
+        _state.value = PhotoState.Working("Getting the photo…")
+        job = viewModelScope.launch {
+            val photo = try {
+                withContext(Dispatchers.IO) { Photos.copyIn(app, outside) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive() // cancelled while copying: drop the late error
+                _state.value = PhotoState.Failed(
+                    "Couldn't open that photo. Check your connection if it's stored online, or pick another.",
+                    photo = null,
+                )
+                return@launch
+            }
+            onPhoto(photo, useAi, script, sendToApp)
+        }
+    }
+
+    /** A photo is ready to read. */
     fun onPhoto(photo: Uri, useAi: Boolean, script: Script, sendToApp: (Uri) -> Unit) {
         val config = settings.config.value
         if (!useAi || !config.enabled) {

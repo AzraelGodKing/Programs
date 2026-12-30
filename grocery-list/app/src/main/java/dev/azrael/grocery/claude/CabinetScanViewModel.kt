@@ -24,6 +24,9 @@ sealed interface ScanState {
 
     /** Claude app mode: the photo was handed to Claude; waiting for the reply to be shared or pasted. */
     data class SentToApp(val photo: Uri) : ScanState
+
+    /** Copying a picked photo in; it may have to download from the cloud first. */
+    data object Opening : ScanState
     data object Working : ScanState
     data class Review(val items: List<String>, val note: String) : ScanState
     data class Failed(val message: String) : ScanState
@@ -40,10 +43,31 @@ class CabinetScanViewModel(
 
     private var job: Job? = null
 
-    /** A photo was taken or picked. API mode scans it here; Claude app mode hands it over. */
+    /** A photo was picked from another app: copies it in off the main thread, then carries on as [onPhoto]. */
+    fun onPickedPhoto(picked: Uri, sendToApp: (Uri) -> Unit) {
+        job?.cancel()
+        _state.value = ScanState.Opening
+        job = viewModelScope.launch {
+            val photo = try {
+                withContext(Dispatchers.IO) { Photos.copyIn(app, picked) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive() // cancelled while copying: drop the late error
+                _state.value = ScanState.Failed("Couldn't open that photo. Check your connection if it's stored online, or pick another.")
+                return@launch
+            }
+            onPhoto(photo, sendToApp)
+        }
+    }
+
+    /** A photo is ready to read. API mode scans it here; Claude app mode hands it over. */
     fun onPhoto(photo: Uri, sendToApp: (Uri) -> Unit) {
         val config = settings.config.value
-        if (!config.enabled) return
+        if (!config.enabled) {
+            _state.value = ScanState.Start
+            return
+        }
         if (!config.inApp) {
             sendToApp(photo)
             _state.value = ScanState.SentToApp(photo)

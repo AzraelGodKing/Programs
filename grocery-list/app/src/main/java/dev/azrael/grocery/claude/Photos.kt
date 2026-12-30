@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -21,6 +22,22 @@ object Photos {
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
         val file = File(dir, "scan-${System.currentTimeMillis()}.jpg")
         return FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
+    }
+
+    /**
+     * Copies a picked or shared photo into our cache, so the Claude app can be given it too, and returns the
+     * copy's URI. Blocking, and slow for a photo that still has to come down from the cloud: call it from a
+     * background thread. Throws when the photo can't be read.
+     */
+    fun copyIn(context: Context, uri: Uri): Uri {
+        val copy = newCaptureUri(context)
+        val resolver = context.contentResolver
+        val input = resolver.openInputStream(uri) ?: throw IOException("Couldn't open the photo")
+        input.use { from ->
+            val output = resolver.openOutputStream(copy) ?: throw IOException("Couldn't save a copy of the photo")
+            output.use { from.copyTo(it) }
+        }
+        return copy
     }
 
     /**

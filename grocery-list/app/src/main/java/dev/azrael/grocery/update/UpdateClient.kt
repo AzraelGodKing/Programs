@@ -10,6 +10,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
@@ -80,12 +81,14 @@ object UpdateClient {
             }
             try {
                 if (conn.responseCode != 200) error("Download failed (${conn.responseCode})")
+                ensureActive()
                 val total = conn.contentLengthLong.takeIf { it > 0 } ?: update.sizeBytes
                 conn.inputStream.use { input ->
                     target.outputStream().use { output ->
                         val buffer = ByteArray(64 * 1024)
                         var done = 0L
                         while (true) {
+                            ensureActive() // stop soon after the user cancels
                             val n = input.read(buffer)
                             if (n < 0) break
                             output.write(buffer, 0, n)
