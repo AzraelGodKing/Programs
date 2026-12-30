@@ -3,7 +3,7 @@
 import { advanceTurn, blankDeath, blankOrder, cleanOrder, playerOrder } from "../src/order.js";
 import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
-import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
+import { REVEAL_FEET, TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, revealAround, setHidden } from "../src/mapgrid.js";
 import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction, turnStarting } from "../src/combatstate.js";
 import { attackHits, cleanPromptSettings, coverBonus, QUIET_KINDS, quietFor, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, resistancePrompt, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
 import { resistanceLeft } from "../src/resources.js";
@@ -647,6 +647,10 @@ export class TableRoom {
         case "fog":
           map.fog = paintFog(map, payload.all === true ? "all" : payload.cells, payload.hidden !== false);
           break;
+        case "reveal":
+          // Fog of war: how far the party's tokens clear the fog as they move.
+          map.reveal = REVEAL_FEET.includes(payload.feet) ? payload.feet : 0;
+          break;
         case "clear":
           await this.storage.delete("mapimage");
           map = cleanMap({ cols: map.cols, rows: map.rows });
@@ -655,9 +659,11 @@ export class TableRoom {
           throw new TableError("The map does not know that.");
       }
     }
+    // Fog of war follows the party after every change but the DM's own fog brush, which may cover them on purpose.
+    if (map.reveal && op !== "fog") map.fog = revealAround(cleanMap(map));
     const saved = await this.commitOrder(order, map);
     await this.storage.setAlarm(now + IDLE_MS);
-    return { ok: true, map: mapFor(saved.map, who), ...(moved ? { moved } : {}), ...(who.role === "dm" ? { order: saved.order } : {}) };
+    return { ok: true, map: mapFor(saved.map, who), ...(moved ? { moved } : {}), ...(who.role === "dm" ? { order: saved.order, combat: { ...combatFor(saved.combat, saved.order, who), now: Date.now() } } : {}) };
   }
 
   /**
@@ -672,7 +678,9 @@ export class TableRoom {
     const stored = await this.storage.get("combat");
     const previous = cleanOrder((await this.storage.get("order")) || blankOrder());
     const starting = turnStarting(stored, order);
-    const combat = followOrder(stored, order);
+    // A fight that ends here gets its card, with the players' damage rolls from the table feed.
+    const over = previous.started && !order.started;
+    const combat = followOrder(stored, order, { map, events: over ? (await this.storage.get("events")) || [] : [] });
     // At the end of another creature's turn, the DM is asked about each creature's legendary actions.
     const ending = previous.started && previous.activeId !== order.activeId ? previous.activeId : "";
     if (starting && ending && combat.settings.on && order.combatants.some((person) => person.id === ending)) {
@@ -767,6 +775,11 @@ export class TableRoom {
             await this.storage.put("combat", combat);
             return { ...(await reply()), hits, held: prompt.id, ac: target.ac + cover };
           }
+        }
+        if (hits && damage && combat.fight) {
+          // For the fight's card: the creature hits that landed.
+          combat.fight.hits = [...combat.fight.hits, { by: attacker.name, to: target.name, what: typeof payload.attack === "string" ? payload.attack.slice(0, 40) : "", amount: damage }].slice(-40);
+          await this.storage.put("combat", combat);
         }
         return { ...(await reply()), hits, ac: target.ac + bonus + cover };
       }

@@ -130,6 +130,7 @@ import { hourText, turnTimerText } from "./combat.js";
 import { downloadText, icsFor } from "./session.js";
 import { bootPlayerMap, paintPlayerMap } from "./playermap.js";
 import { h } from "./dom.js";
+import { summaryCard } from "./fightcard.js";
 
 let state = loadState() ?? normalize(null);
 let sharedOrder = null;
@@ -3041,6 +3042,13 @@ function resetAll() {
 }
 
 function onClick(event) {
+  const shut = event.target.closest("[data-summary-close]");
+  if (shut) {
+    try { localStorage.setItem(`lantern.summary.${loadSeat().room || ""}`, shut.dataset.summaryClose); } catch { /* it closes anyway */ }
+    const mount = document.getElementById("fight-summary");
+    if (mount) mount.hidden = true;
+    return;
+  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action } = button.dataset;
@@ -5028,9 +5036,28 @@ function paintMyPrompt(room) {
   });
 }
 
+/** The card after a fight ends, until this player closes it. */
+function paintFightSummary(room) {
+  const mount = document.getElementById("fight-summary");
+  const summary = room?.combat?.summary;
+  if (!mount) return;
+  const key = `lantern.summary.${loadSeat().room || ""}`;
+  const seen = Number(localStorage.getItem(key)) || 0;
+  if (!summary || summary.at <= seen) {
+    mount.hidden = true;
+    mount.replaceChildren();
+    return;
+  }
+  if (mount.dataset.at === String(summary.at) && !mount.hidden) return;
+  mount.dataset.at = String(summary.at);
+  mount.replaceChildren(summaryCard(summary));
+  mount.hidden = false;
+}
+
 function paintRoomExtras(room, seat) {
   lastRoom = room;
   paintMyPrompt(room);
+  paintFightSummary(room);
   const { colors, portraits } = roomColors(room.players);
   paintTalk(document.getElementById("talk-log"), room.messages || [], {
     interactive: true,

@@ -21,8 +21,9 @@ import { BASE_LIST, COUNTER_CAP, counterFor, findOffer, formatCoin, parseCoin, s
 import { normalize } from "./store.js";
 import { DM_NAME, createRoom, describeSetup, fetchRoom, normalizeCode, postBoard, postMap, postOrder, postTalk, setShop } from "./table.js";
 import { practiceFight } from "./practice.js";
+import { fogCells, sceneStart } from "./scenes.js";
 import { bootLibrary } from "./dmlibrary.js";
-import { bootCombat, combatRowBits, combatTableChanged, paintFight, remember, rowSpeed, stepTurn } from "./dmcombat.js";
+import { bootCombat, combatRowBits, combatTableChanged, paintFight, remember, rowSpeed, stepSaved, stepTurn } from "./dmcombat.js";
 import { asksTableChanged, bootAsks, paintAsks } from "./dmasks.js";
 import { glanceNodes, paintPacks } from "./dmparty.js";
 import { bootRewards, paintRewards, rewardsTableChanged } from "./dmrewards.js";
@@ -1140,6 +1141,7 @@ async function saveOrder() {
   tableOrder = cleanOrder(tableOrder);
   const result = await postOrder(code, tableOrder, dmToken);
   tableOrder = cleanOrder(result.order || tableOrder);
+  stepSaved();
   signature = "";
   renderDmOrder();
   await poll();
@@ -1297,8 +1299,30 @@ function boot() {
     code: () => code,
     token: () => dmToken,
     room: () => lastRoom,
+    order: () => tableOrder,
     status: setStatus,
     refresh,
+    /** Puts a saved encounter back: the map's size, picture, and fog, the creatures in the order, their tokens, and a token for each hero. */
+    async startScene(scene, image) {
+      if (!code || !dmToken) throw new Error("Open a table first.");
+      if (tableOrder.started) throw new Error("End the fight on the table first.");
+      const send = (body) => postMap(code, body, dmToken);
+      await send({ op: "size", cols: scene.cols, rows: scene.rows });
+      if (image) await send({ op: "image", image }).catch(() => setStatus("The saved map picture would not go back on."));
+      await send({ op: "diagonals", diagonals: scene.diagonals });
+      await send({ op: "reveal", feet: 0 });
+      await send({ op: "fog", all: true, hidden: false });
+      const cells = fogCells(scene.fog);
+      if (cells.length) await send({ op: "fog", cells, hidden: true });
+      const { rows, tokens } = sceneStart(scene, { makeId: () => crypto.randomUUID(), rollD20: () => roll({ count: 1, sides: 20 }).kept[0], existing: tableOrder.combatants });
+      tableOrder = cleanOrder({ ...tableOrder, combatants: [...tableOrder.combatants, ...rows] });
+      await saveOrder();
+      for (const token of tokens) await send({ op: "token-add", ...token });
+      await send({ op: "party" });
+      if (scene.reveal) await send({ op: "reveal", feet: scene.reveal });
+      await send({ op: "show", on: true });
+      await poll();
+    },
     async addToOrder(name, count) {
       if (!code || !dmToken) throw new Error("Open a table first.");
       const monster = knownMonsters().find((item) => item.name.toLowerCase() === name.toLowerCase());

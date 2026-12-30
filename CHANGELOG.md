@@ -4,6 +4,14 @@
 
 ### Added
 
+- Lantern gets fog of war, saved encounters and an after-fight card. Map → Fog of war lets hero tokens uncover the fog 10 to 120 ft around them as they move, and creatures still in the dark stay hidden. Story → Ready encounters → Save the map as an encounter keeps the creatures, their squares, the hidden ambushers, and the fog, and Start it puts it all back in one tap. Order → End the fight gives everyone a card with rounds, damage, the biggest hits, and who went down, and gives the DM the XP and a loot roll to hand out.
+
+### Fixed
+
+- Lantern's Undo now takes back only what the DM's own step changed. A change someone else made since then, such as a player's hit points or a mark, stays.
+
+### Added
+
 - Lantern fights get six more tools: Undo for the DM's last combat step, spell areas (sphere, cube, cone, line) placed on the map that pick everyone inside, conditions that suggest advantage or disadvantage and critical hits, one-tap Multiattack that waits for Shield, half and three-quarters cover chosen by the DM, and a Practice fight table with sample heroes and monsters.
 - Lantern can keep a table for good. Table → Keep this table stops the 7-day idle clean-up for that table, for a campaign that runs for months. Keeping needs the site owner key (the LANTERN_OWNER_KEY secret), so other DMs' tables still expire.
 - Lantern fights take fewer taps. Legendary actions wait in a bar at the bottom of the DM screen instead of a pop-up. Saying yes to an opportunity attack rolls it straight away, with an optional typed d20. Each player chooses whether to be asked about opportunity attacks and Shield. Players can type in a real damage total as well as a d20. Legendary Resistance is offered on any failed creature save, including concentration and a new Save button on creature rows.

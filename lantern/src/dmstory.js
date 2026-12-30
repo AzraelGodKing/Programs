@@ -4,7 +4,8 @@
 
 import { shrinkImage } from "./battlemap.js";
 import { hourText } from "./combat.js";
-import { postBoard, postTalk } from "./table.js";
+import { captureScene, cleanScene, sceneLines } from "./scenes.js";
+import { fetchRoom, mapImage, postBoard, postTalk } from "./table.js";
 import { h } from "./dom.js";
 
 const STORY_KEY = "lantern.dm.story";
@@ -37,7 +38,12 @@ export function cleanStory(raw) {
       count: Math.max(1, Math.min(12, Math.floor(Number(row.count)) || 1)),
       weight: Math.max(1, Math.min(20, Math.floor(Number(row.weight)) || 1)),
     } : null)),
-    sets: list(source.sets, (set) => (set?.name && set?.lines ? { id: clip(set.id, 60) || uid(), name: clip(set.name, 80), lines: clip(set.lines, 300) } : null)),
+    // A set saved from the map also keeps where everyone stands. Older sets are only the lines.
+    sets: list(source.sets, (set) => {
+      if (!set?.name || !set?.lines) return null;
+      const scene = cleanScene(set.scene);
+      return { id: clip(set.id, 60) || uid(), name: clip(set.name, 80), lines: clip(set.lines, 300), ...(scene ? { scene } : {}) };
+    }),
   };
 }
 
@@ -145,12 +151,49 @@ function paintEncounters() {
   ])) : [h("p", { class: "empty" }, "Add a few rows, then roll. A heavier row comes up more often.")]));
 }
 
+const SCENE_IMAGE_KEY = "lantern.dm.scene";
+
+/** Saves the creatures on the table now, where they stand, with the map's size and fog, as a ready encounter. */
+async function saveMapAsSet() {
+  const name = clip(document.getElementById("dm-set-map-name")?.value, 80);
+  if (!name) {
+    hooks.status("Name the encounter first.");
+    return;
+  }
+  // A fresh look, so a token hidden a moment ago is saved hidden.
+  const room = await fetchRoom(hooks.code(), hooks.token()).catch(() => hooks.room());
+  const scene = captureScene({ order: room?.order || hooks.order(), map: room?.map });
+  if (!scene) {
+    hooks.status("Add the creatures to the order and place them on the map first.");
+    return;
+  }
+  const set = { id: uid(), name, lines: sceneLines(scene).slice(0, 300), scene };
+  let note = "";
+  if (room?.map?.image) {
+    try {
+      const image = await mapImage(hooks.code(), room.map.image, hooks.token());
+      if (image) localStorage.setItem(`${SCENE_IMAGE_KEY}.${set.id}`, image);
+    } catch {
+      note = " The map picture did not fit in this browser, so add it again when you start.";
+    }
+  }
+  story.sets = [...story.sets, set].slice(-LIST_CAP);
+  saveStory();
+  paintSets();
+  const box = document.getElementById("dm-set-map-name");
+  if (box) box.value = "";
+  hooks.status(`${name} is saved with the map.${note}`);
+}
+
 function paintSets() {
   const mount = document.getElementById("dm-sets");
   if (!mount) return;
   mount.replaceChildren(...(story.sets.length ? story.sets.map((set) => h("div", { class: "gear-row" }, [
-    h("span", {}, `${set.name}: ${set.lines}`),
-    h("button", { type: "button", class: "btn", "data-story": "set-drop", "data-id": set.id }, "Drop into the order"),
+    h("span", {}, `${set.name}: ${set.lines}${set.scene ? ` · ${set.scene.cols}×${set.scene.rows} map, ${set.scene.creatures.filter((item) => item.token?.hidden).length} hidden` : ""}`),
+    set.scene
+      ? h("button", { type: "button", class: "btn primary", "data-story": "set-start", "data-id": set.id }, "Start it")
+      : null,
+    h("button", { type: "button", class: "btn", "data-story": "set-drop", "data-id": set.id }, set.scene ? "Only the rows" : "Drop into the order"),
     h("button", { type: "button", class: "text-btn", "data-story": "set-remove", "data-id": set.id }, "Remove"),
   ])) : [h("p", { class: "empty" }, "Ready an encounter ahead, like 3 Wolf, 1 Dire wolf, and drop it in when the fight starts.")]));
 }
@@ -287,8 +330,25 @@ async function onClick(event) {
         hooks.status(error.message);
       }
     }
-  } else if (kind === "set-remove") story.sets = story.sets.filter((item) => item.id !== id);
-  else if (kind === "set-drop") {
+  } else if (kind === "set-remove") {
+    story.sets = story.sets.filter((item) => item.id !== id);
+    try { localStorage.removeItem(`${SCENE_IMAGE_KEY}.${id}`); } catch { /* gone with the set */ }
+  } else if (kind === "set-save-map") {
+    await saveMapAsSet();
+    return;
+  } else if (kind === "set-start") {
+    const set = story.sets.find((item) => item.id === id);
+    if (!set?.scene) return;
+    try {
+      let image = "";
+      try { image = localStorage.getItem(`${SCENE_IMAGE_KEY}.${id}`) || ""; } catch { /* no picture */ }
+      await hooks.startScene(set.scene, image);
+      hooks.status(`${set.name} is on the map and in the order. Next starts the round.`);
+    } catch (error) {
+      hooks.status(error.message);
+    }
+    return;
+  } else if (kind === "set-drop") {
     const set = story.sets.find((item) => item.id === id);
     if (!set) return;
     try {

@@ -57,6 +57,36 @@ const ROW_ID = /^[A-Za-z0-9-]{1,80}$/;
 /** A hero's token, by its kind or its seat. A hidden hero still sees their own token. */
 export const heroToken = (token) => token.kind === "pc" || Boolean(token.seat);
 
+/** How far the party's tokens clear the fog around them, in feet. */
+export const REVEAL_FEET = [0, 10, 15, 30, 60, 120];
+
+/**
+ * Fog of war: clears the fog within the map's reveal distance of every hero
+ * and ally token. The fog stays cleared after they move on, so players keep
+ * seeing where they have been. Walls and sight lines are not counted.
+ */
+export function revealAround(map) {
+  if (!map.reveal) return map.fog;
+  const reach = map.reveal / 5;
+  const cells = map.fog.split("");
+  for (const token of map.tokens) {
+    if (!heroToken(token) && token.kind !== "ally") continue;
+    const size = token.size || 1;
+    const cx = token.x + (size - 1) / 2;
+    const cy = token.y + (size - 1) / 2;
+    const edge = reach + (size - 1) / 2;
+    for (let y = Math.max(0, Math.floor(cy - edge)); y <= Math.min(map.rows - 1, Math.ceil(cy + edge)); y += 1) {
+      for (let x = Math.max(0, Math.floor(cx - edge)); x <= Math.min(map.cols - 1, Math.ceil(cx + edge)); x += 1) {
+        // Distance from the nearest square the token fills, so a Large hero sees as far from each edge.
+        const dx = Math.max(0, Math.abs(x - cx) - (size - 1) / 2);
+        const dy = Math.max(0, Math.abs(y - cy) - (size - 1) / 2);
+        if (Math.hypot(dx, dy) <= reach + 1e-9) cells[y * map.cols + x] = "0";
+      }
+    }
+  }
+  return cells.join("");
+}
+
 export function cleanMap(raw) {
   const base = { ...blankMap(), ...(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) };
   const cols = int(base.cols, 20, 4, MAP_SIDE);
@@ -70,6 +100,8 @@ export function cleanMap(raw) {
     image: int(base.image, 0, 0, Number.MAX_SAFE_INTEGER),
     // How diagonals count: "5" for every diagonal 5 feet, "5105" for the optional 5/10/5 rule.
     diagonals: base.diagonals === "5105" ? "5105" : "5",
+    // Fog of war: feet of fog the party's tokens clear around them as they go. 0 is off.
+    reveal: REVEAL_FEET.includes(base.reveal) ? base.reveal : 0,
     // A spell area the DM placed, or null. Old maps have none.
     area: cleanArea(base.area, cols, rows),
   };

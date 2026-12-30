@@ -169,7 +169,9 @@ import { dmPalette } from "../lib/palette.js";
       <button type="button" class="btn primary" id="dm-turn-next">Next</button>
       <button type="button" class="btn" id="dm-seat-party">Seat the party</button>
       <button type="button" class="text-btn" data-combat-undo disabled>Nothing to undo</button>
+      <button type="button" class="text-btn" id="dm-fight-end">End the fight</button>
     </div>
+    <div id="dm-fight-summary"></div>
     <p id="dm-turn-banner" class="turn-banner">The round has not started</p>
     <section id="dm-legend-order" class="dm-legend-bar" aria-label="Legendary actions"></section>
     <div class="turn-timer-row">
@@ -455,6 +457,11 @@ import { dmPalette } from "../lib/palette.js";
         <label class="wide">Who <input name="lines" maxlength="300" required placeholder="3 Wolf, 1 Dire wolf" spellcheck="false"></label>
         <button class="btn primary" type="submit">Keep it ready</button>
       </form>
+      <div class="form">
+        <label>Or save the map as it is <input id="dm-set-map-name" maxlength="80" placeholder="Goblin ambush at the ford"></label>
+        <button type="button" class="btn" data-story="set-save-map">Save the map as an encounter</button>
+      </div>
+      <p class="hint">Set the fight up ahead: add the creatures, place their tokens, hide the ambushers, and paint the fog. Saving keeps all of that but the heroes. On game night, Start it puts it back in one tap.</p>
       <div id="dm-sets" class="stack"></div>
     </details>
     <details>
@@ -509,6 +516,16 @@ import { dmPalette } from "../lib/palette.js";
       </select>
     </label>
     <label class="inline-field"><input type="checkbox" id="dm-map-no-oa"> No opportunity attacks</label>
+    <label class="inline-field">Fog of war: heroes uncover
+      <select id="dm-map-reveal">
+        <option value="0">nothing, I clear the fog</option>
+        <option value="10">10 ft around them</option>
+        <option value="15">15 ft around them</option>
+        <option value="30">30 ft around them</option>
+        <option value="60">60 ft around them</option>
+        <option value="120">120 ft around them</option>
+      </select>
+    </label>
     <div id="dm-map" role="group" aria-label="Battle map"></div>
     <p id="dm-map-status" class="hint" role="status"></p>
     <button type="button" class="text-btn" data-combat-undo disabled>Nothing to undo</button>

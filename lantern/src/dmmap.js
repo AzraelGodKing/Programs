@@ -4,7 +4,7 @@
 import { createMapView, shrinkImage } from "./battlemap.js";
 import { cellIndex, fogged, paintFog, TOKEN_KINDS } from "./mapgrid.js";
 import { sizeSquares } from "./distance.js";
-import { pickRows, remember, statBlock } from "./dmcombat.js";
+import { pickRows, remember, statBlock, stepSaved } from "./dmcombat.js";
 import { areaText, rowsInArea } from "./areas.js";
 import { mapImage, postMap } from "./table.js";
 import { h } from "./dom.js";
@@ -68,6 +68,8 @@ function paint() {
   const now = document.getElementById("dm-map-now");
   if (now) now.textContent = local.on ? "Players and spectators see this map, without what the fog and Hide keep back." : "Only you see the map. Set it up, then show it.";
   for (const node of document.querySelectorAll("[data-map-tool]")) node.setAttribute("aria-pressed", node.dataset.mapTool === tool ? "true" : "false");
+  const reveal = document.getElementById("dm-map-reveal");
+  if (reveal && document.activeElement !== reveal) reveal.value = String(local.reveal || 0);
   const diagonals = document.getElementById("dm-map-diagonals");
   if (diagonals && document.activeElement !== diagonals) diagonals.value = local.diagonals || "5";
   const form = document.getElementById("dm-map-size");
@@ -124,6 +126,7 @@ function move(token, x, y) {
   const kind = document.getElementById("dm-map-move-kind")?.value || "walk";
   const noOpportunity = document.getElementById("dm-map-no-oa")?.checked === true;
   void send({ op: "token-move", id: token.id, x, y, kind, noOpportunity }).then((result) => {
+    if (result) stepSaved({ order: false, combat: result.combat, map: result.map });
     if (result?.moved?.feet != null) say(`${movedText(result.moved)}${result.moved.prompted ? ` ${result.moved.prompted} can take an opportunity attack.` : ""}`);
     else if (result?.moved?.prompted) say(`${result.moved.prompted} can take an opportunity attack.`);
   });
@@ -242,6 +245,10 @@ export function bootMap(next) {
       // Changing the shape or size reshapes the area already placed, from the same start.
       const area = { ...local.area, shape: areaShape(), size: Math.max(5, Math.min(300, Number(document.getElementById("dm-area-size")?.value) || 20)) };
       void send({ op: "area", area });
+    }
+    if (target.id === "dm-map-reveal") {
+      const feet = Number(target.value) || 0;
+      void send({ op: "reveal", feet }, feet ? `Heroes uncover the fog ${feet} ft around them as they move. Cover the map with Add fog first.` : "The fog only clears when you clear it.");
     }
     if (target.id === "dm-map-diagonals") void send({ op: "diagonals", diagonals: target.value }, target.value === "5105" ? "Diagonals count 5/10/5." : "Every diagonal is 5 ft.");
   });

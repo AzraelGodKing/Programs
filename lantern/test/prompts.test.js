@@ -360,3 +360,16 @@ test("the DM places a spell area everyone can see, and clears it", async () => {
   await table.map(dm, { op: "area", area: null });
   assert.equal((await table.view(dm)).map.area, null);
 });
+
+test("with fog of war on, a hero walking into the dark uncovers it for everyone, and the DM's brush still works", async () => {
+  const { table, dm, ann, tokens } = await arena();
+  await table.map(dm, { op: "fog", all: true, hidden: true });
+  await table.map(dm, { op: "reveal", feet: 10 });
+  const fogAt = async (x, y) => (await table.view(dm)).map.fog[y * 20 + x];
+  assert.equal(await fogAt(6, 5), "0", "turning it on clears around the heroes at once");
+  await table.map(ann.token, { op: "token-move", id: tokens.Mira, x: 7, y: 5 });
+  assert.equal(await fogAt(9, 5), "0");
+  assert.equal(await fogAt(4, 5), "0", "where Mira was stays clear");
+  await table.map(dm, { op: "fog", cells: [7 * 1 + 5 * 20], hidden: true });
+  assert.equal(await fogAt(7, 5), "1", "the DM can cover a hero on purpose");
+});

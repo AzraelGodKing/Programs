@@ -10,12 +10,13 @@ import { MARKS } from "./marks.js";
 import { advanceTurn, cleanOrder } from "./order.js";
 import { fromLibrary, monsterRows, SRD_MONSTERS } from "./monsters.js";
 import { normalize } from "./store.js";
-import { postCombat, postMap } from "./table.js";
-import { pushStep, takeStep, undoPlan } from "./undo.js";
+import { fetchRoom, postCombat, postMap } from "./table.js";
+import { noteAfter, pushStep, stateOf, takeStep, undoPlan } from "./undo.js";
 import { attackHits } from "./prompts.js";
 import { DM_NAME } from "./names.js";
 import { resistanceLeft, useText } from "./resources.js";
 import { paintPrompt } from "./promptview.js";
+import { fightXp, summaryCard } from "./fightcard.js";
 import { h } from "./dom.js";
 
 const LOG_CAP = 30;
@@ -28,6 +29,8 @@ let showHiddenHeroes = false;
 let hooks = null;
 let log = [];
 let undoStack = [];
+// True while Undo sends its own changes, so they never count as the step before it.
+let undoing = false;
 // Shield prompts a Multiattack waits on, by prompt id: each resolves once the hero answers or time runs out.
 const waitingOn = new Map();
 
@@ -275,6 +278,7 @@ async function fight(body) {
     if (result.order) hooks.setOrder(cleanOrder(result.order));
     const room = hooks.room();
     if (room && result.combat) room.combat = result.combat;
+    stepSaved({ order: Boolean(result.order), combat: result.combat });
     hooks.refresh?.();
     return result;
   } catch (error) {
@@ -293,6 +297,21 @@ export function remember(label) {
   paintUndo();
 }
 
+/**
+ * After one of the DM's own saves: how the newest step left things. Only the
+ * parts this save carried count, so a poll that brings a player's change in
+ * between is never mistaken for the step.
+ */
+export function stepSaved({ order = true, combat = null, map = null } = {}) {
+  if (!hooks || !undoStack.length || undoing) return;
+  const state = stateOf({ order: hooks.getOrder(), combat, map });
+  const part = {};
+  if (order) part.order = state.order;
+  if (combat) Object.assign(part, { reactions: state.reactions, moved: state.moved, prompts: state.prompts });
+  if (map) part.tokens = state.tokens;
+  undoStack = noteAfter(undoStack, part);
+}
+
 function paintUndo() {
   const last = undoStack[undoStack.length - 1];
   for (const button of document.querySelectorAll("[data-combat-undo]")) {
@@ -306,8 +325,18 @@ async function undoLast() {
   const step = undoStack.pop();
   paintUndo();
   if (!step) return;
-  const room = hooks.room();
-  const plan = undoPlan(step, { combat: room?.combat, map: room?.map });
+  undoing = true;
+  try {
+    await undoStep(step);
+  } finally {
+    undoing = false;
+  }
+}
+
+async function undoStep(step) {
+  // A fresh look, so a token a moment ago moved or a player's latest change is what "now" means.
+  const room = await fetchRoom(hooks.code(), hooks.token()).catch(() => hooks.room());
+  const plan = undoPlan(step, { order: room?.order ? cleanOrder(room.order) : hooks.getOrder(), combat: room?.combat, map: room?.map });
   try {
     for (const id of plan.skip) await postCombat(hooks.code(), { op: "skip", id }, hooks.token());
     for (const token of plan.tokens) {
@@ -816,6 +845,24 @@ export function bootCombat(next) {
   });
   document.addEventListener("click", (event) => {
     if (event.target.closest("[data-combat-undo]")) void undoLast();
+    const shut = event.target.closest("#dm-fight-summary [data-summary-close]");
+    if (shut) {
+      try { localStorage.setItem(`lantern.summary.${hooks.code()}`, shut.dataset.summaryClose); } catch { /* it closes anyway */ }
+      document.getElementById("dm-fight-summary")?.replaceChildren();
+    }
+    const give = event.target.closest("[data-summary-xp], [data-summary-hoard]");
+    if (give) handOut(give);
+  });
+  document.getElementById("dm-fight-end")?.addEventListener("click", () => {
+    const order = hooks.getOrder();
+    if (!order.started) {
+      hooks.status("No fight is under way.");
+      return;
+    }
+    remember("End the fight");
+    // Hit points stay as they are. The round count and the turn go back to the start.
+    hooks.setOrder(cleanOrder({ ...order, started: false, round: 1, activeId: null }));
+    void hooks.save();
   });
   // The dock outside the Order module answers legendary prompts too.
   document.getElementById("dm-legend-dock")?.addEventListener("click", (event) => { void onPromptClick(event); });
@@ -858,8 +905,60 @@ function logPrompt(prompt) {
 }
 
 /** Called after each look at the table: the DM's prompt dialog, the list of every prompt, and the log of answers. */
+/** Fills in the Rewards forms from the fight card, and opens Rewards. */
+function handOut(button) {
+  if (button.dataset.summaryXp) {
+    const form = document.getElementById("dm-xp-form");
+    if (form) {
+      form.elements.xp.value = button.dataset.summaryXp;
+      form.elements.to.value = "";
+      form.elements.split.checked = true;
+      form.elements.reason.value = button.dataset.summaryReason || "";
+    }
+  }
+  if (button.dataset.summaryHoard) {
+    const select = document.getElementById("dm-hoard-form")?.elements.cr;
+    if (select) select.value = button.dataset.summaryHoard;
+  }
+  const rewards = document.getElementById("module-rewards");
+  if (rewards && !rewards.open) document.querySelector('[data-module="rewards"]')?.click();
+}
+
+/** The hoard table band for a challenge rating: 0 to 4, 5 to 10, 11 to 16, 17 and up. */
+const hoardBand = (cr) => (cr >= 17 ? "18" : cr >= 11 ? "13" : cr >= 5 ? "7" : "2");
+
+/** The card after a fight, with the experience it was worth, until the DM closes it. */
+function paintSummary(room) {
+  const mount = document.getElementById("dm-fight-summary");
+  const summary = room?.combat?.summary;
+  if (!mount) return;
+  let seen = 0;
+  try { seen = Number(localStorage.getItem(`lantern.summary.${hooks.code()}`)) || 0; } catch { /* show it */ }
+  if (!summary || summary.at <= seen) {
+    if (mount.childElementCount) mount.replaceChildren();
+    return;
+  }
+  if (mount.dataset.at === String(summary.at) && mount.childElementCount) return;
+  mount.dataset.at = String(summary.at);
+  const players = (room.players || []).length;
+  const xp = fightXp(summary.defeated, (ref) => String(statBlock({ ref })?.cr ?? ""), players);
+  const names = summary.defeated.map((creature) => creature.name);
+  const extra = h("div", { class: "stack" }, [
+    summary.defeated.length
+      ? h("p", {}, `Defeated: ${names.join(", ")}. Worth ${xp.total} XP${players > 1 ? `, ${xp.each} each for ${players} players` : ""}.${xp.unknown.length ? ` No challenge rating for ${xp.unknown.join(", ")}, so add theirs yourself.` : ""}`)
+      : h("p", { class: "hint" }, "No creature was defeated, so there is no experience to give."),
+    h("div", { class: "turn-actions" }, [
+      xp.total ? h("button", { type: "button", class: "btn primary", "data-summary-xp": String(xp.total), "data-summary-reason": names.length ? `Defeated ${names.join(", ")}`.slice(0, 120) : "" }, `Give ${xp.total} XP`) : null,
+      h("button", { type: "button", class: "btn", "data-summary-hoard": hoardBand(xp.topCr) }, "Roll loot"),
+    ]),
+    h("p", { class: "hint" }, "Players see the same card without the experience. Give XP fills in the Rewards form for you to check and send."),
+  ]);
+  mount.replaceChildren(summaryCard(summary, { extra }));
+}
+
 export function paintFight(room) {
   if (!hooks) return;
+  paintSummary(room);
   const combat = room?.combat;
   const prompts = combat?.prompts || [];
   const key = hooks.code() || "";

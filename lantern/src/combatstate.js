@@ -3,6 +3,80 @@
 // combatant id: reactions, feet moved, Shield, and the prompts.
 
 import { cleanPromptSettings, cleanPrompts, promptsFor } from "./prompts.js";
+import { sideOf, tokenOf } from "./distance.js";
+
+const ROW = /^[A-Za-z0-9-]{1,80}$/;
+const text = (value, max) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const whole = (value, max) => (Number.isInteger(value) && value >= 0 ? Math.min(value, max) : 0);
+
+function cleanHits(list) {
+  return (Array.isArray(list) ? list : []).map((hit) => ({ by: text(hit?.by, 80), to: text(hit?.to, 80), what: text(hit?.what, 60), amount: whole(hit?.amount, 9999) }))
+    .filter((hit) => hit.by && hit.amount > 0).slice(-40);
+}
+
+/** The fight under way: when it started, each row's hit points then, who has gone down, and creature hits that landed. */
+function cleanFight(raw) {
+  if (!raw || typeof raw !== "object" || !Number.isInteger(raw.at)) return null;
+  const hp = {};
+  for (const [id, value] of Object.entries(raw.hp || {}).slice(0, 48)) if (ROW.test(id) && Number.isInteger(value)) hp[id] = Math.max(0, Math.min(value, 99999));
+  return {
+    at: raw.at,
+    round: whole(raw.round, 9999) || 1,
+    hp,
+    down: (Array.isArray(raw.down) ? raw.down : []).filter((id) => typeof id === "string" && ROW.test(id)).slice(0, 48),
+    hits: cleanHits(raw.hits),
+  };
+}
+
+/** The last fight's card: rounds, minutes, damage each row took, who went down, the biggest hits, and the creatures defeated. */
+function cleanSummary(raw) {
+  if (!raw || typeof raw !== "object" || !Number.isInteger(raw.at)) return null;
+  return {
+    at: raw.at,
+    rounds: whole(raw.rounds, 9999),
+    minutes: whole(raw.minutes, 99999),
+    rows: (Array.isArray(raw.rows) ? raw.rows : []).map((item) => ({ name: text(item?.name, 80), side: item?.side === "party" ? "party" : "foe", lost: whole(item?.lost, 99999), down: item?.down === true, ...(item?.hidden === true ? { hidden: true } : {}) }))
+      .filter((item) => item.name).slice(0, 48),
+    hits: cleanHits(raw.hits).slice(0, 3),
+    defeated: (Array.isArray(raw.defeated) ? raw.defeated : []).map((item) => ({ name: text(item?.name, 80), ref: text(item?.ref, 80) })).filter((item) => item.name).slice(0, 48),
+  };
+}
+
+/** The card the table sees: no creature still hidden, and no stat block names. */
+function summaryForTable(summary) {
+  const secret = new Set(summary.rows.filter((row) => row.hidden).map((row) => row.name));
+  return {
+    ...summary,
+    rows: summary.rows.filter((row) => !row.hidden),
+    hits: summary.hits.filter((hit) => !secret.has(hit.by) && !secret.has(hit.to)),
+    defeated: summary.defeated.filter((item) => !secret.has(item.name)).map(({ name }) => ({ name, ref: "" })),
+  };
+}
+
+/** A player's roll event that was damage: "Ann rolled 14 for Rapier damage." */
+function damageFromEvent(event, since) {
+  if (!event || event.secret || event.at < since || !Number.isInteger(event.total) || event.total <= 0) return null;
+  const what = String(event.summary || "").match(/ for (.{1,60}? damage)\b/i);
+  return what ? { by: event.name, to: "", what: what[1], amount: event.total } : null;
+}
+
+/** Builds the card when a fight ends, from where it started and where it stands now. */
+export function fightSummary(fight, order, { now = Date.now(), events = [], map = null } = {}) {
+  const hits = [...fight.hits, ...events.map((event) => damageFromEvent(event, fight.at)).filter(Boolean)]
+    .sort((a, b) => b.amount - a.amount).slice(0, 3);
+  // A row already at 0 when the fight began did not go down in this one.
+  const fell = (person) => (fight.hp[person.id] ?? 1) > 0 && (fight.down.includes(person.id) || person.hp <= 0);
+  const rows = order.combatants.map((person) => ({
+    name: person.name,
+    side: sideOf(person, tokenOf(map, person)),
+    lost: Math.max(0, (fight.hp[person.id] ?? person.hp) - person.hp),
+    down: fell(person),
+    hidden: person.hidden === true,
+  }));
+  const defeated = order.combatants.filter((person) => !person.seat && person.hp <= 0 && fell(person) && sideOf(person, tokenOf(map, person)) === "foe")
+    .map((person) => ({ name: person.name, ref: person.ref || "" }));
+  return cleanSummary({ at: now, rounds: fight.round, minutes: Math.round((now - fight.at) / 60000), rows, hits, defeated });
+}
 
 /** Conditions that take away actions and reactions (2014 rules). A row at 0 hit points counts too. */
 export const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
@@ -15,7 +89,7 @@ export function incapacitated(person) {
 }
 
 export function blankCombat() {
-  return { reactions: {}, moved: {}, shield: {}, prompts: [], settings: cleanPromptSettings() };
+  return { reactions: {}, moved: {}, shield: {}, prompts: [], settings: cleanPromptSettings(), fight: null, summary: null };
 }
 
 function cleanFlags(value) {
@@ -53,6 +127,8 @@ export function cleanCombat(raw) {
     shield: cleanFlags(source.shield),
     prompts: cleanPrompts(source.prompts),
     settings: cleanPromptSettings(source.settings),
+    fight: cleanFight(source.fight),
+    summary: cleanSummary(source.summary),
   };
 }
 
@@ -62,9 +138,19 @@ export function cleanCombat(raw) {
  * reaction comes back once for that round: going Back, or a stale save that
  * steps back, never hands out a second one.
  */
-export function followOrder(combatInput, order) {
+export function followOrder(combatInput, order, { now = Date.now(), events = [], map = null } = {}) {
   const combat = cleanCombat(combatInput);
-  if (!order.started) return { ...blankCombat(), settings: combat.settings };
+  if (!order.started) {
+    // The fight just ended: its card stays until the next one ends.
+    const summary = combat.fight ? fightSummary(combat.fight, order, { now, events, map }) : combat.summary;
+    return { ...blankCombat(), settings: combat.settings, fight: null, summary };
+  }
+  combat.fight ||= { at: now, round: order.round, hp: {}, down: [], hits: [] };
+  combat.fight.round = Math.max(combat.fight.round, order.round);
+  for (const person of order.combatants) {
+    if (combat.fight.hp[person.id] === undefined) combat.fight.hp[person.id] = person.hp;
+    if (person.hp <= 0 && !combat.fight.down.includes(person.id)) combat.fight.down.push(person.id);
+  }
   const ids = new Set(order.combatants.map((person) => person.id));
   for (const id of Object.keys(combat.reactions)) if (!ids.has(id)) delete combat.reactions[id];
   for (const id of Object.keys(combat.moved)) if (!ids.has(id)) delete combat.moved[id];
@@ -118,7 +204,9 @@ export function combatFor(combatInput, order, who) {
     const name = String(who.name || "").toLowerCase();
     rows = rows.filter((person) => (person.seat || "").toLowerCase() === name);
   } else if (who?.role !== "dm") return null;
+  const summary = combat.summary && (who.role === "dm" ? combat.summary : summaryForTable(combat.summary));
   return {
+    ...(summary ? { summary } : {}),
     reactions: Object.fromEntries(rows.map((person) => [person.id, reactionUsed(combat, person.id)])),
     moved: Object.fromEntries(rows.filter((person) => combat.moved[person.id]).map((person) => [person.id, combat.moved[person.id]])),
     shield: Object.fromEntries(rows.filter((person) => combat.shield[person.id]).map((person) => [person.id, true])),
