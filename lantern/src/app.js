@@ -3644,10 +3644,10 @@ function paintAfterRoll() {
     const crit = pendingDamage.crit;
     buttons.push(h("button", { type: "button", class: crit ? "btn primary is-crit" : "btn primary", "data-action": "macro-damage" },
       crit ? `Roll ${pendingDamage.macro.label} damage, critical (${formulaText(critDamage(parseFormula(pendingDamage.macro.damage)))})` : `Roll ${pendingDamage.macro.label} damage (${pendingDamage.macro.damage})`));
-    buttons.push(h("label", { class: "typed-damage" }, [
-      "Rolled real dice? Total",
-      h("input", { id: "typed-damage", type: "number", min: "0", max: "999", inputmode: "numeric", placeholder: "Roll here", "aria-label": "Damage total you rolled with real dice, or empty to roll here" }),
-    ]));
+    // The sheet repaints often; the same box is kept so a total being typed survives it.
+    const box = document.getElementById("typed-damage")
+      || h("input", { id: "typed-damage", type: "number", min: "0", max: "999", inputmode: "numeric", placeholder: "Roll here", "aria-label": "Damage total you rolled with real dice, or empty to roll here" });
+    buttons.push(h("label", { class: "typed-damage" }, ["Rolled real dice? Total", box]));
   }
   if (lastRoll && state.character.inspiration && gateMode === "play") {
     buttons.push(h("button", { type: "button", class: "btn", "data-action": "inspire-reroll" }, "Spend inspiration to reroll"));
@@ -3741,6 +3741,8 @@ function runMacro(id, override = {}) {
       secret: secretChecked(),
     });
     if (macro.damage) {
+      const box = document.getElementById("typed-damage");
+      if (box) box.value = "";
       pendingDamage = { macro, crit: result.tag === "natural-20" };
       paintAfterRoll();
     }
