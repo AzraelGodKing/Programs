@@ -207,6 +207,13 @@ export function combatRowBits(person) {
         "Lair",
       ]),
     ]));
+    bits.push(h("div", { class: "combat-hit combat-save" }, [
+      h("select", { "aria-label": `Save for ${person.name}`, "data-save-ability": person.id },
+        ABILITIES.map((item) => h("option", { value: item.id, selected: item.id === "dex" ? "selected" : null }, `${item.short} save`))),
+      h("input", { type: "number", min: "1", max: "40", inputmode: "numeric", placeholder: "DC", "aria-label": `Save DC for ${person.name}`, "data-save-dc": person.id }),
+      h("input", { type: "number", min: "1", max: "20", inputmode: "numeric", placeholder: "d20", "aria-label": `Typed d20 for ${person.name}'s save, or empty to roll`, "data-save-die": person.id }),
+      h("button", { type: "button", class: "btn", "data-combat-save": person.id }, "Save"),
+    ]));
     if (person.uses?.length || person.useNotes?.length) {
       // This row's own counters. Every one can be set by hand; text that did not parse stays plain text.
       bits.push(h("div", { class: "combat-uses" }, [
@@ -349,6 +356,43 @@ function concentrationRoll(person, taken) {
   const holds = total >= dc;
   if (!holds) person.marks = person.marks.filter((mark) => mark !== "concentrating");
   noteRoll(`${person.name} concentration, DC ${dc}: ${total} (${die}${signed(bonus)}), ${holds ? "holds" : "drops it"}.`, holds ? "roll" : "note");
+  if (!holds) failedSaves.push({ id: person.id, save: "Con", total, refund: 0, keep: "concentrating" });
+}
+
+// Creature saves that failed since the last save of the order. Each one with Legendary Resistance left asks the DM.
+let failedSaves = [];
+
+async function offerResistance() {
+  const queue = failedSaves;
+  failedSaves = [];
+  for (const failed of queue) {
+    if (!resistanceLeft(find(failed.id))) continue;
+    await fight({ op: "resist-offer", ...failed });
+  }
+}
+
+/** One creature rolls one save: the DM's own call, with a typed d20 for physical dice. */
+async function creatureSave(button) {
+  const person = find(button.dataset.combatSave);
+  const row = button.closest(".combat-save");
+  if (!person || !row) return;
+  const ability = row.querySelector("[data-save-ability]")?.value || "dex";
+  const dc = Number(row.querySelector("[data-save-dc]")?.value);
+  const typed = Number(row.querySelector("[data-save-die]")?.value);
+  const bonus = rowBonus(person, ability);
+  const die = Number.isInteger(typed) && typed >= 1 && typed <= 20 ? typed : d20();
+  const total = die + bonus;
+  const name = ABILITIES.find((item) => item.id === ability)?.short || ability;
+  if (!Number.isInteger(dc) || dc < 1) {
+    noteRoll(`${person.name}: ${name} save ${total} (${die}${signed(bonus)}).`);
+    return;
+  }
+  const saved = total >= dc;
+  noteRoll(`${person.name}: ${name} save DC ${dc}, ${total} (${die}${signed(bonus)}), ${saved ? "saves" : "fails"}.`);
+  if (!saved) {
+    failedSaves.push({ id: person.id, save: name, total, refund: 0 });
+    await offerResistance();
+  }
 }
 
 async function hitRow(id, amount) {
@@ -358,6 +402,7 @@ async function hitRow(id, amount) {
   noteRoll(`${person.name} takes ${amount}, now ${person.hp}/${person.maxHp}.`, "note");
   concentrationRoll(person, amount);
   await hooks.save();
+  await offerResistance();
 }
 
 async function areaDamage(form) {
@@ -393,14 +438,15 @@ async function areaDamage(form) {
     if (result.concentration) concentrationRoll(find(result.id), result.taken);
   }
   picked.clear();
-  await hooks.save();
   // A creature that failed and has Legendary Resistance left: the DM is asked, and a yes takes back the extra damage.
   const success = (amount) => (form.elements.onsave.value === "none" ? 0 : Math.floor(amount / 2));
   for (const result of results) {
-    if (!result.save || result.save.saved || !resistanceLeft(find(result.id))) continue;
+    if (!result.save || result.save.saved || find(result.id)?.seat) continue;
     const refund = Math.max(0, (result.before - result.hp) - Math.min(result.before, success(amount)));
-    await fight({ op: "resist-offer", id: result.id, save: saveName || "", total: result.save.total, refund });
+    failedSaves.push({ id: result.id, save: saveName || "", total: result.save.total, refund });
   }
+  await hooks.save();
+  await offerResistance();
 }
 
 /** Next and Back on the DM screen. Notes, like a lair action, land in the log. */
@@ -462,6 +508,11 @@ async function onClick(event) {
     if (await fight({ op: "hide", id: person.id, hidden })) {
       noteRoll(`${person.name} is ${hidden ? "hidden" : "revealed"}, on the order and the map.`, "note");
     }
+    return;
+  }
+  const saveButton = target.closest("[data-combat-save]");
+  if (saveButton) {
+    await creatureSave(saveButton);
     return;
   }
   const answer = target.closest("[data-prompt-answer]");
@@ -621,6 +672,8 @@ export function bootCombat(next) {
     event.preventDefault();
     void areaDamage(event.target);
   });
+  // The dock outside the Order module answers legendary prompts too.
+  document.getElementById("dm-legend-dock")?.addEventListener("click", (event) => { void onPromptClick(event); });
   setInterval(paintTimer, 1000);
 }
 
@@ -632,18 +685,21 @@ const loggedTurns = new Set();
 let promptsPrimed = "";
 
 /** Answers a prompt, the DM's own or a player's, and logs what the server says happened. */
-async function answerPrompt(prompt, option, op = "answer") {
+async function answerPrompt(prompt, option, op = "answer", { die = null } = {}) {
   const result = await fight({ op, id: prompt.id, option });
   if (result?.prompt) logPrompt(result.prompt);
   const target = result?.prompt?.target && find(result.prompt.target);
   if (result?.prompt?.status === "yes" && result.prompt.kind === "opportunity" && !find(result.prompt.row)?.seat) {
-    // A creature's opportunity attack: open its picker on the mover, ready to roll or type.
+    // A creature's opportunity attack rolls at once, at the mover where it stood before it left reach.
     const person = find(result.prompt.row);
     const chosen = Number(String(result.prompt.answer).replace("attack-", ""));
-    if (person?.attacks?.[chosen]) {
-      aiming = { id: person.id, index: chosen };
-      aimDraft = target ? { target: target.id, at: result.prompt.from ? { id: target.id, ...result.prompt.from } : null } : {};
-      hooks.refresh?.();
+    const attack = person?.attacks?.[chosen];
+    if (attack && target) {
+      const at = result.prompt.from ? { id: target.id, ...result.prompt.from } : null;
+      const room = hooks.room();
+      const aim = targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true, at }).find((item) => item.id === target.id) || null;
+      const rolled = rollAttack(person, attack, { target, option: aim, typedDie: die, mode: aim?.disadvantage.length ? "disadvantage" : "normal" });
+      await resolveAttack(person, attack, target, rolled);
     }
   }
 }
@@ -675,11 +731,14 @@ export function paintFight(room) {
   }
   const offset = (combat?.now || Date.now()) - Date.now();
   paintPrompt({
-    prompts: prompts.filter((prompt) => prompt.to === DM_NAME),
+    // Legendary actions wait in the bar instead, so they never block the screen.
+    prompts: prompts.filter((prompt) => prompt.to === DM_NAME && prompt.kind !== "legendary"),
     offset,
     title: "React for a creature?",
-    onAnswer: (prompt, option) => answerPrompt(prompt, option),
+    typed: (prompt) => prompt.kind === "opportunity",
+    onAnswer: (prompt, option, extra) => answerPrompt(prompt, option, "answer", extra),
   });
+  paintLegendBar(prompts.filter((prompt) => prompt.kind === "legendary" && prompt.status === "pending"));
   const on = document.getElementById("dm-prompts-on");
   if (on && combat?.settings && document.activeElement !== on) on.checked = combat.settings.on;
   const seconds = document.getElementById("dm-prompts-seconds");
@@ -693,6 +752,28 @@ export function paintFight(room) {
     h("button", { type: "button", class: "text-btn", "data-prompt-answer": prompt.id, "data-option": "no" }, "No"),
     h("button", { type: "button", class: "text-btn", "data-prompt-skip": prompt.id }, "Skip"),
   ])) : [h("p", { class: "empty" }, "No prompt is waiting.")]));
+}
+
+/** Every creature that can take a legendary action, in one quiet bar: tap an option, or Not now. */
+function paintLegendBar(waiting) {
+  for (const mount of document.querySelectorAll(".dm-legend-bar")) {
+    mount.replaceChildren(...waiting.map((prompt) => {
+      const person = find(prompt.row);
+      const left = person?.legendary ? person.legendary.max - person.legendary.used : null;
+      return h("div", { class: "legend-row" }, [
+        h("strong", {}, `${person?.name || "A creature"}${left != null ? ` · ${left} legendary left` : ""}`),
+        ...prompt.options.map((option) => h("button", { type: "button", class: "btn", "data-prompt-answer": prompt.id, "data-option": option.id }, option.label)),
+        h("button", { type: "button", class: "text-btn", "data-prompt-answer": prompt.id, "data-option": "no" }, "Not now"),
+      ]);
+    }));
+  }
+}
+
+async function onPromptClick(event) {
+  const answer = event.target.closest("[data-prompt-answer]");
+  if (!answer) return;
+  const prompt = (hooks.room()?.combat?.prompts || []).find((item) => item.id === answer.dataset.promptAnswer);
+  if (prompt) await answerPrompt(prompt, answer.dataset.option);
 }
 
 /** Called when the table changes, so the roll log follows the table code. */

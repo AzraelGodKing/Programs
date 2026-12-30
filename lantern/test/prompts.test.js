@@ -6,7 +6,7 @@ import { advanceTurn, cleanOrder, playerOrder } from "../src/order.js";
 import { attackHits, cleanPrompt, cleanPrompts, legendaryCost, legendaryOptions, shieldOptions } from "../src/prompts.js";
 import { fromLibrary, monsterRows, SRD_MONSTERS } from "../src/monsters.js";
 import { targetOptions } from "../src/distance.js";
-import { roll, typedFace } from "../src/dice.js";
+import { roll, typedFace, typedResult } from "../src/dice.js";
 
 const refused = (message) => (error) => error instanceof TableError && error.message === message;
 const SHIELD_SHEET = { character: { name: "Mira", extras: { spellbook: [{ name: "Shield", level: 1 }], slots: [{ max: 2, used: 0 }, { max: 1, used: 1 }] } } };
@@ -298,4 +298,42 @@ test("a typed d20 is the die that counts", () => {
   const result = roll({ count: 1, sides: 20, modifier: 5, rng: typedFace(13) });
   assert.equal(result.total, 18);
   for (let face = 1; face <= 20; face += 1) assert.equal(roll({ sides: 20, rng: typedFace(face) }).total, face);
+});
+
+test("a player who says don't ask is not prompted for opportunity attacks or Shield, and the hit lands", async () => {
+  const { table, dm, ann, bo, ids, tokens } = await arena();
+  await table.combat(ann.token, { op: "prompt-prefs", shield: false });
+  const view = await table.view(ann.token);
+  assert.deepEqual(view.combat.quiet, ["shield"]);
+  assert.equal((await table.view(bo.token)).combat.quiet.length, 0, "Bo's own choice is untouched");
+  const swing = await table.combat(dm, { op: "attack", attacker: "ogre", target: ids.Mira, attack: "Greatclub", total: 17, natural: 11, damage: 5 });
+  assert.deepEqual([swing.hits, swing.held], [true, undefined]);
+  await table.combat(ann.token, { op: "prompt-prefs", opportunity: false });
+  await table.board(ann.token, { op: "end-turn" });
+  await table.map(dm, { op: "token-move", id: tokens.Ogre, x: 1, y: 1 });
+  assert.deepEqual(await pending(table, ann.token), []);
+  await table.combat(ann.token, { op: "prompt-prefs", opportunity: true, shield: true });
+  assert.deepEqual((await table.view(ann.token)).combat.quiet, []);
+});
+
+test("legendary prompts wait without a timer, and a failed concentration save can keep concentrating", async () => {
+  const { table, dm } = await arena();
+  const order = (await table.view(dm)).order;
+  order.combatants.push({ id: "dragon", name: "Dragon", init: 1, hp: 200, maxHp: 200, ac: 19, order: 20, marks: [], legendary: { max: 3, used: 0 }, uses: [{ name: "Legendary Resistance", kind: "day", max: 3, left: 3, resist: true }] });
+  await table.setOrder(dm, order);
+  await table.setOrder(dm, advanceTurn((await table.view(dm)).order, 1).order);
+  const [legend] = (await pending(table, dm)).filter((prompt) => prompt.kind === "legendary");
+  assert.equal(legend.expiresAt, 0);
+  const offer = await table.combat(dm, { op: "resist-offer", id: "dragon", save: "Con", total: 7, refund: 0, keep: "concentrating" });
+  const [ask] = offer.combat.prompts.filter((prompt) => prompt.kind === "resistance" && prompt.status === "pending");
+  const answer = await table.combat(dm, { op: "answer", id: ask.id, option: "resist" });
+  assert.match(answer.prompt.result, /keeps concentrating\. 2 left today/);
+  assert.ok((await table.view(dm)).order.combatants.find((person) => person.id === "dragon").marks.includes("concentrating"));
+});
+
+test("a typed damage total must be one the dice can make", () => {
+  assert.equal(typedResult({ count: 2, sides: 6, modifier: 3 }, 11).total, 11);
+  assert.equal(typedResult({ count: 2, sides: 6, modifier: 3 }, 4), null);
+  assert.equal(typedResult({ count: 2, sides: 6, modifier: 3 }, 16), null);
+  assert.equal(typedResult({ count: 2, sides: 6, modifier: 3 }, "x"), null);
 });

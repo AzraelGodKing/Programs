@@ -124,5 +124,6 @@ export function combatFor(combatInput, order, who) {
     shield: Object.fromEntries(rows.filter((person) => combat.shield[person.id]).map((person) => [person.id, true])),
     prompts: promptsFor(combat.prompts, who),
     ...(who.role === "dm" ? { settings: combat.settings } : {}),
+    ...(who.role === "player" ? { quiet: combat.settings.quiet[String(who.name || "").toLowerCase()] || [] } : {}),
   };
 }

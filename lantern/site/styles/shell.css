@@ -827,3 +827,10 @@ html[data-contrast="high"] .ln-tool { color: #fff; border-color: #fff; backgroun
   body.is-seated .save-bar .btn { padding: 0.28rem 0.65rem; font-size: 0.84rem; }
   body.is-seated .save-bar .text-btn { font-size: 0.84rem; }
 }
+
+/* Legendary actions wait in a bar on the DM screen instead of a pop-up. */
+.dm-legend-bar { display: grid; gap: 0.4rem; }
+.dm-legend-bar:empty { display: none; }
+.dm-legend-bar .legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--raise-2); }
+.dm-legend-bar .legend-row strong { margin-right: 0.25rem; }
+#dm-legend-dock { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottombar-h) + 0.75rem); z-index: 30; width: min(46rem, calc(100vw - 1.5rem)); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35); border-radius: 0.6rem; }

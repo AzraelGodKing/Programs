@@ -23,13 +23,35 @@ function int(value, fallback, min, max) {
 }
 
 export function blankPromptSettings() {
-  return { on: true, seconds: 30 };
+  return { on: true, seconds: 30, quiet: {} };
 }
 
-/** The DM's switches: prompts on or off, and how long a prompt waits. 0 seconds waits until answered. */
+/** Prompts a player can choose not to be asked about. */
+export const QUIET_KINDS = ["opportunity", "shield"];
+
+function cleanQuiet(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [name, kinds] of Object.entries(raw).slice(0, 12)) {
+    const key = text(name, 40).toLowerCase();
+    const list = (Array.isArray(kinds) ? kinds : []).filter((kind) => QUIET_KINDS.includes(kind));
+    if (key && list.length) out[key] = [...new Set(list)];
+  }
+  return out;
+}
+
+/**
+ * The DM's switches: prompts on or off, and how long a prompt waits (0 waits
+ * until answered). `quiet` holds each player's own "don't ask me", by seat name.
+ */
 export function cleanPromptSettings(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
-  return { on: source.on !== false, seconds: int(source.seconds, 30, 0, 300) };
+  return { on: source.on !== false, seconds: int(source.seconds, 30, 0, 300), quiet: cleanQuiet(source.quiet) };
+}
+
+/** Whether a seat said not to be asked about this kind of prompt. */
+export function quietFor(settings, seat, kind) {
+  return Boolean(seat) && (settings?.quiet?.[String(seat).toLowerCase()] || []).includes(kind);
 }
 
 function cleanOption(raw) {
@@ -79,6 +101,7 @@ export function cleanPrompt(raw) {
   }
   const held = cleanHeld(raw.held);
   if (held) prompt.held = held;
+  if (raw.kind === "resistance" && raw.keep === "concentrating") prompt.keep = "concentrating";
   const answer = text(raw.answer, 20);
   if (answer) prompt.answer = answer;
   const result = text(raw.result, 200);
@@ -232,7 +255,7 @@ export function landHeld(order, prompt, bonus = 0) {
 // --- Legendary Resistance -----------------------------------------------------
 
 /** After a failed save: ask the DM whether the creature uses Legendary Resistance. `refund` is the damage that success would take back. */
-export function resistancePrompt({ id, person, left, save, total, refund, now, settings }) {
+export function resistancePrompt({ id, person, left, save, total, refund, keep = "", now, settings }) {
   return cleanPrompt({
     id,
     kind: "resistance",
@@ -242,6 +265,7 @@ export function resistancePrompt({ id, person, left, save, total, refund, now, s
     trigger: `${person.name} fails a ${save} save with ${total}. Use Legendary Resistance to succeed instead?`,
     options: [{ id: "resist", label: `Use it (${left} of the day left)` }],
     held: { attacker: "", attack: `${save} save`, total, natural: 0, damage: refund },
+    keep,
     created: now,
     expiresAt: expiry(settings, now),
   });
@@ -281,7 +305,8 @@ export function legendaryPrompts({ order, endingId, now, settings, makeId }) {
       trigger: `${person.name} can take a legendary action: ${left} of ${person.legendary.max} left.`,
       options: fallback,
       created: now,
-      expiresAt: expiry(settings, now),
+      // No timer: it waits in the DM's bar and is replaced when the next turn ends.
+      expiresAt: 0,
     });
     if (prompt) prompts.push(prompt);
   }

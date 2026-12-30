@@ -27,7 +27,7 @@ function secondsLeft(prompt, offset) {
  * option)` sends the answer; option is "no" for No. `extra(prompt)` may add a
  * line, like who the prompt is for on the DM screen. Returns the prompt shown.
  */
-export function paintPrompt({ prompts, offset = 0, onAnswer, onNew = () => {}, extra = () => null, title = "Do you want to react?" }) {
+export function paintPrompt({ prompts, offset = 0, onAnswer, onNew = () => {}, extra = () => null, typed = () => false, title = "Do you want to react?" }) {
   const pending = (prompts || []).filter((prompt) => prompt.status === "pending" && secondsLeft(prompt, offset) !== 0);
   const prompt = pending[0] || null;
   const box = ensureDialog();
@@ -49,14 +49,19 @@ export function paintPrompt({ prompts, offset = 0, onAnswer, onNew = () => {}, e
       shownId = "";
     }
   };
+  // A roll made with physical dice can ride along with Yes: the d20 that was kept.
+  const dieInput = typed(prompt) ? h("input", { type: "number", min: "1", max: "20", inputmode: "numeric", placeholder: "Roll here", "aria-describedby": "prompt-die-hint" }) : null;
   const answer = (option) => {
     for (const button of box.querySelectorAll("button")) button.disabled = true;
-    void onAnswer(prompt, option);
+    const die = Number(dieInput?.value);
+    void onAnswer(prompt, option, { die: Number.isInteger(die) && die >= 1 && die <= 20 ? die : null });
   };
   box.replaceChildren(
     h("h2", { id: "prompt-title" }, prompt.kind === "legendary" ? "Legendary action?" : title),
     h("p", { id: "prompt-trigger" }, prompt.trigger),
     extra(prompt) || "",
+    dieInput ? h("label", {}, ["Rolled a real d20?", dieInput]) : "",
+    dieInput ? h("p", { id: "prompt-die-hint", class: "hint" }, "Yes rolls the attack now. Type the d20 you kept, or leave it empty to roll here.") : "",
     count,
     h("div", { class: "turn-actions prompt-options" }, [
       ...prompt.options.map((option) => {

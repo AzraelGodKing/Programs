@@ -5,7 +5,7 @@ import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
 import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
 import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction, turnStarting } from "../src/combatstate.js";
-import { attackHits, cleanPromptSettings, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, resistancePrompt, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
+import { attackHits, cleanPromptSettings, QUIET_KINDS, quietFor, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, resistancePrompt, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
 import { resistanceLeft } from "../src/resources.js";
 import { moveFeet } from "../src/distance.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
@@ -562,7 +562,7 @@ export class TableRoom {
           macrosFor: (person) => sheet(person)?.extras?.macros || [],
         });
         const mover = order.combatants.find((person) => person.id === piece.combatantId);
-        for (const { person, options } of reactors) {
+        for (const { person, options } of reactors.filter(({ person }) => !quietFor(combat.settings, person.seat, "opportunity"))) {
           const prompt = opportunityPrompt({ id: hexId(), reactor: person, options, mover, from: before, now, settings: combat.settings });
           if (prompt) combat.prompts.push(prompt);
         }
@@ -735,7 +735,7 @@ export class TableRoom {
         if (target.ac == null) return { ...(await reply()), hits: null };
         const bonus = combat.shield[target.id] ? 5 : 0;
         const hits = attackHits(total, natural, target.ac + bonus);
-        if (hits && natural !== 20 && target.seat && combat.settings.on && !bonus && !reactionUsed(combat, target.id) && !incapacitated(target)) {
+        if (hits && natural !== 20 && target.seat && combat.settings.on && !quietFor(combat.settings, target.seat, "shield") && !bonus && !reactionUsed(combat, target.id) && !incapacitated(target)) {
           const seats = [...(await this.storage.list({ prefix: "seat:" })).values()];
           const character = seats.find((seat) => seat.name.toLowerCase() === target.seat.toLowerCase())?.snapshot?.character;
           const options = shieldOptions(character);
@@ -756,7 +756,7 @@ export class TableRoom {
         const left = resistanceLeft(person);
         if (!left) return { ...(await reply()), offered: false };
         const save = typeof payload.save === "string" ? payload.save.slice(0, 12) : "";
-        const prompt = resistancePrompt({ id: hexId(), person, left, save: save || "the", total: intField(payload.total, 0, -20, 99), refund: intField(payload.refund, 0, 0, 9999), now, settings: combat.settings });
+        const prompt = resistancePrompt({ id: hexId(), person, left, save: save || "the", total: intField(payload.total, 0, -20, 99), refund: intField(payload.refund, 0, 0, 9999), keep: payload.keep === "concentrating" ? "concentrating" : "", now, settings: combat.settings });
         combat.prompts = trimPrompts([...combat.prompts.filter((item) => !(item.kind === "resistance" && item.row === person.id && item.status === "pending")), prompt]);
         await this.storage.put("combat", combat);
         return { ...(await reply()), offered: true };
@@ -801,7 +801,9 @@ export class TableRoom {
             const refund = Math.min(prompt.held?.damage || 0, row.maxHp - row.hp);
             row.hp += refund;
             changedOrder = true;
-            prompt.result = `${row.name} uses Legendary Resistance and succeeds instead${refund ? `, taking back ${refund} damage (now ${row.hp}/${row.maxHp})` : ""}. ${use.left} left today.`;
+            // A failed concentration save dropped the mark; succeeding instead keeps it.
+            if (prompt.keep && !row.marks.includes(prompt.keep)) row.marks.push(prompt.keep);
+            prompt.result = `${row.name} uses Legendary Resistance and succeeds instead${refund ? `, taking back ${refund} damage (now ${row.hp}/${row.maxHp})` : ""}${prompt.keep ? ", and keeps concentrating" : ""}. ${use.left} left today.`;
           } else if (prompt.kind === "legendary") {
             const left = (row.legendary?.max || 0) - (row.legendary?.used || 0);
             const cost = option.cost || 1;
@@ -816,6 +818,20 @@ export class TableRoom {
         await this.storage.put("combat", combat);
         const saved = changedOrder ? (await this.commitOrder(order)).order : order;
         return { ...(await reply(saved)), prompt: promptsFor([prompt], who)[0], ...(option?.level && prompt.status === "yes" ? { slot: option.level } : {}) };
+      }
+      case "prompt-prefs": {
+        // A player's own "ask me" or "don't ask" for opportunity attacks and Shield. The DM may set it for a seat too.
+        const seat = who.role === "dm" ? String(payload.seat || "") : who.name;
+        if (!seat) throw new TableError("Say which seat.");
+        const key = seat.toLowerCase();
+        const quiet = new Set(combat.settings.quiet[key] || []);
+        for (const kind of QUIET_KINDS) {
+          if (payload[kind] === true) quiet.delete(kind);
+          if (payload[kind] === false) quiet.add(kind);
+        }
+        combat.settings = cleanPromptSettings({ ...combat.settings, quiet: { ...combat.settings.quiet, [key]: [...quiet] } });
+        await this.storage.put("combat", combat);
+        return reply();
       }
       case "prompt-settings": {
         if (who.role !== "dm") throw new TableError("Only the DM sets prompts.");

@@ -41,7 +41,7 @@ import {
   suggestedHp,
   characterSpeed,
 } from "./character.js";
-import { facesLabel, formula, roll, STANDARD_SIDES, typedFace } from "./dice.js";
+import { facesLabel, formula, roll, STANDARD_SIDES, typedFace, typedResult } from "./dice.js";
 import { D100_BASE, D100_MAX, ROLL_MODES, ROLL_MODE_IDS, checkD100, cleanRollSettings, findRollMode, rollLine } from "./abilityroll.js";
 import {
   coinCounts,
@@ -3252,6 +3252,10 @@ function onInput(event) {
 
 function onChange(event) {
   const target = event.target;
+  if (target.dataset?.promptPref) {
+    void setPromptPref(target);
+    return;
+  }
   if (boardChange(target)) return;
   if (extraChange(target)) {
     if (target.dataset?.slotMax) renderKit();
@@ -3548,6 +3552,8 @@ function setDeathPip(id, kind, index) {
 
 let lastRoll = null;
 let pendingDamage = null;
+// Who the last saved attack was aimed at, so its damage goes to the same creature.
+let pendingTarget = "";
 let pendingHelp = null;
 
 
@@ -3590,7 +3596,8 @@ function performRoll(setup) {
     mode = mode === "disadvantage" ? "normal" : "advantage";
     consumeHelp();
   }
-  const result = roll({ count: setup.count, sides, modifier: setup.modifier, mode, ...(setup.rng ? { rng: setup.rng } : {}) });
+  const result = (setup.typedTotal != null && typedResult(setup, setup.typedTotal))
+    || roll({ count: setup.count, sides, modifier: setup.modifier, mode, ...(setup.rng ? { rng: setup.rng } : {}) });
   const purpose = String(setup.purpose || "").trim().slice(0, 60);
   const target = String(setup.target || "").trim().slice(0, 80);
   const secret = setup.secret === true;
@@ -3612,7 +3619,8 @@ function performRoll(setup) {
   const answering = answeringAsk;
   answeringAsk = "";
   persist(helped ? `${summary} Helped by ${helped}.` : summary, { secret, ask: answering, total: result.total });
-  lastRoll = { setup: { ...setup, mode: setup.mode || "normal" }, result };
+  // A roll typed in from physical dice has nothing for inspiration to reroll here.
+  lastRoll = setup.typedTotal != null || setup.rng ? null : { setup: { ...setup, mode: setup.mode || "normal" }, result };
   paintDice();
   renderFreshResult(result);
   renderHistory();
@@ -3636,6 +3644,10 @@ function paintAfterRoll() {
     const crit = pendingDamage.crit;
     buttons.push(h("button", { type: "button", class: crit ? "btn primary is-crit" : "btn primary", "data-action": "macro-damage" },
       crit ? `Roll ${pendingDamage.macro.label} damage, critical (${formulaText(critDamage(parseFormula(pendingDamage.macro.damage)))})` : `Roll ${pendingDamage.macro.label} damage (${pendingDamage.macro.damage})`));
+    buttons.push(h("label", { class: "typed-damage" }, [
+      "Rolled real dice? Total",
+      h("input", { id: "typed-damage", type: "number", min: "0", max: "999", inputmode: "numeric", placeholder: "Roll here", "aria-label": "Damage total you rolled with real dice, or empty to roll here" }),
+    ]));
   }
   if (lastRoll && state.character.inspiration && gateMode === "play") {
     buttons.push(h("button", { type: "button", class: "btn", "data-action": "inspire-reroll" }, "Spend inspiration to reroll"));
@@ -3694,14 +3706,19 @@ function removeMacro(id) {
   renderMacros();
 }
 
-function runMacro(id) {
+/**
+ * Rolls a saved attack. `override` aims it without the Target menu, as for an
+ * opportunity attack: {target: name, die: a typed d20, from: where the target stood}.
+ */
+function runMacro(id, override = {}) {
   const macro = extras().macros.find((item) => item.id === id);
   if (!macro) return;
   pendingDamage = null;
+  pendingTarget = override.target || "";
   if (macro.ammo && !fireAmmo()) return;
   const hit = parseFormula(macro.hit);
   if (hit) {
-    const aim = aimFor(macro);
+    const aim = override.target ? null : aimFor(macro);
     const note = document.getElementById("target-range");
     let mode = state.dice.mode;
     if (aim && note) {
@@ -3711,7 +3728,7 @@ function runMacro(id) {
     if (aim?.disadvantage.length && mode === "normal") mode = "disadvantage";
     // A d20 rolled at the table and typed in is the kept die: no second die, the bonus still adds.
     const typedField = document.getElementById("roll-typed");
-    const typed = Number(typedField?.value);
+    const typed = override.die ?? Number(typedField?.value);
     const physical = hit.sides === 20 && hit.count === 1 && Number.isInteger(typed) && typed >= 1 && typed <= 20;
     if (typedField) typedField.value = "";
     const why = mode !== state.dice.mode ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : "";
@@ -3719,8 +3736,8 @@ function runMacro(id) {
       ...hit,
       mode: physical ? "normal" : mode,
       ...(physical ? { rng: typedFace(typed), help: false } : {}),
-      purpose: `${macro.label} attack${physical ? " (typed d20)" : why}`.slice(0, 60),
-      target: currentTarget(),
+      purpose: `${macro.label} ${override.target ? "opportunity attack" : "attack"}${physical ? " (typed d20)" : why}`.slice(0, 60),
+      target: override.target || currentTarget(),
       secret: secretChecked(),
     });
     if (macro.damage) {
@@ -3740,7 +3757,17 @@ function rollMacroDamage() {
   const base = parseFormula(macro.damage);
   if (!base) return;
   const dice = crit ? critDamage(base) : base;
-  performRoll({ ...dice, mode: "normal", purpose: `${macro.label} damage${crit ? " (critical)" : ""}`, target: currentTarget(), secret: secretChecked(), help: false });
+  // Damage rolled with physical dice: the total is typed in, and has to be one those dice can make.
+  const field = document.getElementById("typed-damage");
+  const typed = field?.value.trim() ? Number(field.value) : null;
+  if (typed != null && !typedResult(dice, typed)) {
+    pendingDamage = { macro, crit };
+    setText(document.getElementById("roll-live"), `${formulaText(dice)} can't make ${typed}.`);
+    paintAfterRoll();
+    return;
+  }
+  performRoll({ ...dice, mode: "normal", ...(typed != null ? { typedTotal: typed } : {}), purpose: `${macro.label} damage${crit ? " (critical)" : ""}${typed != null ? " (typed)" : ""}`, target: pendingTarget || currentTarget(), secret: secretChecked(), help: false });
+  pendingTarget = "";
 }
 
 /** My row and the map, when the table has both. Distance needs a linked token on each side. */
@@ -4391,6 +4418,30 @@ function reactionSpent(facts = turnFacts()) {
 
 const ECONOMY = [["action", "Action"], ["bonus", "Bonus action"], ["move", "Movement"], ["object", "Object interaction"]];
 
+/** Your own choice to be asked, or not, about opportunity attacks and Shield. Not asked means no. */
+function promptPrefs() {
+  const quiet = lastRoom?.combat?.quiet || [];
+  return h("div", { class: "prompt-prefs", role: "group", "aria-label": "Reaction prompts" }, [
+    ["opportunity", "Ask me about opportunity attacks"],
+    ["shield", "Ask me about Shield"],
+  ].map(([kind, label]) => h("label", { class: "check" }, [
+    h("input", { type: "checkbox", "data-prompt-pref": kind, checked: quiet.includes(kind) ? null : "checked" }),
+    label,
+  ])));
+}
+
+async function setPromptPref(target) {
+  const seat = loadSeat();
+  try {
+    const result = await postCombat(seat.room, { op: "prompt-prefs", [target.dataset.promptPref]: target.checked }, seat.token);
+    if (lastRoom && result.combat) lastRoom.combat = result.combat;
+    setSaveStatus(target.checked ? "You will be asked." : "You won't be asked. Not asked means no.");
+  } catch (error) {
+    target.checked = !target.checked;
+    setSaveStatus(error.message);
+  }
+}
+
 function paintTurnHelper() {
   const facts = turnFacts();
   const turn = loadTurn();
@@ -4420,6 +4471,7 @@ function paintTurnHelper() {
         facts.mine ? h("button", { type: "button", class: "btn primary", "data-action": "end-turn" }, "End turn") : null,
       ])) : null,
       facts.mine && atSharedTable() ? movementNote(facts) : null,
+      atSharedTable() && inFight ? promptPrefs() : null,
     ]));
   }
   if (strip) {
@@ -4934,12 +4986,20 @@ function paintMyPrompt(room) {
     onNew: () => {
       if (alertPrefs().turn) ping("React?");
     },
-    onAnswer: async (prompt, option) => {
+    typed: (prompt) => prompt.kind === "opportunity",
+    onAnswer: async (prompt, option, extra) => {
       const seat = loadSeat();
       try {
         const result = await postCombat(seat.room, { op: "answer", id: prompt.id, option }, seat.token);
         if (lastRoom && result.combat) lastRoom.combat = result.combat;
         if (result.order) applySharedOrder(result.order);
+        // Yes to an opportunity attack rolls the saved attack at the creature at once.
+        const chosen = prompt.options.find((item) => item.id === option);
+        const macro = prompt.kind === "opportunity" && result.prompt?.status === "yes" && chosen
+          ? extras().macros.find((item) => item.label === chosen.label && parseFormula(item.hit))
+          : null;
+        const mover = macro ? (result.order?.combatants || []).find((person) => person.id === prompt.target) : null;
+        if (macro) runMacro(macro.id, { target: mover?.name || prompt.trigger.split(" is leaving")[0], die: extra?.die ?? null });
         if (result.slot) {
           // The sheet lives here, so this page spends the slot the server accepted.
           state.character.extras = tickSlot(extras(), result.slot, 1);

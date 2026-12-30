@@ -11,6 +11,16 @@ function rollDie(sides, rng) {
   return 1 + Math.floor(rng() * sides);
 }
 
+/**
+ * A roll made with physical dice where only the total was typed in, like 11
+ * on 2d6+3. Null when that total cannot come from those dice.
+ */
+export function typedResult({ count = 1, sides = 6, modifier = 0 } = {}, total) {
+  const value = Number(total);
+  if (!Number.isInteger(value) || value < count + modifier || value > count * sides + modifier) return null;
+  return { count, sides, modifier, mode: "normal", groups: [[value - modifier]], kept: [value - modifier], total: value, tag: null, typed: true };
+}
+
 /** A stand-in for Math.random that always lands on `face`, for a roll made with physical dice and typed in. */
 export function typedFace(face, sides = 20) {
   return () => (face - 0.5) / sides;

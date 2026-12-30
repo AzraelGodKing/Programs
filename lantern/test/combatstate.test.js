@@ -104,7 +104,7 @@ test("viewers get only their share of the fight state", () => {
   const order = cleanOrder({ combatants: [row("Mira", { seat: "Ann" }), row("Ogre")] });
   const combat = setReaction(blankCombat(), "ogre", true);
   const dm = combatFor(combat, order, { role: "dm" });
-  assert.deepEqual([dm.reactions, dm.moved, dm.prompts, dm.settings], [{ mira: false, ogre: true }, {}, [], { on: true, seconds: 30 }]);
+  assert.deepEqual([dm.reactions, dm.moved, dm.prompts, dm.settings], [{ mira: false, ogre: true }, {}, [], { on: true, seconds: 30, quiet: {} }]);
   assert.deepEqual(combatFor(combat, order, { role: "player", name: "ann" }).reactions, { mira: false });
   assert.equal(combatFor(combat, order, { role: "watch" }), null);
 });
