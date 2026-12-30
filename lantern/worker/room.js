@@ -355,8 +355,10 @@ function clone(value) {
 }
 
 export class TableRoom {
-  constructor(storage) {
+  /** ownerKey: the site owner's secret (LANTERN_OWNER_KEY). Only it can keep a table. */
+  constructor(storage, { ownerKey = "" } = {}) {
     this.storage = storage;
+    this.ownerKey = typeof ownerKey === "string" ? ownerKey : "";
   }
 
   async role(token) {
@@ -1167,6 +1169,8 @@ export class TableRoom {
       if (who.role !== "dm") throw new TableError("Only the DM decides whether a table is kept.");
       const meta = await this.storage.get("meta");
       const keep = payload.on === true;
+      // Keeping is for the site owner alone; letting a table expire again needs no key.
+      if (keep && !(this.ownerKey && payload.owner === this.ownerKey)) throw new TableError("Only the site owner can keep a table. Check the owner key.");
       await this.storage.put("meta", { ...meta, keep });
       await this.storage.setAlarm(now + IDLE_MS);
       return { ok: true, keep };

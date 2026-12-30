@@ -4,7 +4,7 @@
 
 ### Added
 
-- Lantern can keep a table for good. Table → Keep this table stops the 7-day idle clean-up for that table, for a campaign that runs for months. Only the DM sees or changes it.
+- Lantern can keep a table for good. Table → Keep this table stops the 7-day idle clean-up for that table, for a campaign that runs for months. Keeping needs the site owner key (the LANTERN_OWNER_KEY secret), so other DMs' tables still expire.
 - Lantern fights take fewer taps. Legendary actions wait in a bar at the bottom of the DM screen instead of a pop-up. Saying yes to an opportunity attack rolls it straight away, with an optional typed d20. Each player chooses whether to be asked about opportunity attacks and Shield. Players can type in a real damage total as well as a d20. Legendary Resistance is offered on any failed creature save, including concentration and a new Save button on creature rows.
 - Lantern automates more of a fight, by 2014 rules. The server now keeps reactions, so a stale DM save can't restore a spent one, and a reaction comes back at the start of its owner's turn. Map tokens link to order rows and share one Hide switch; a hidden hero keeps their own row and token. Attacks on the DM screen pick a target with distance, reach and range, large creatures, height, and either diagonal rule, and movement counts against speed.
 - Lantern asks "Do you want to react?": opportunity attacks when a creature walks out of reach, Shield when a creature's attack hits a hero who knows it (the damage waits for the answer), and legendary actions for the DM at the end of each turn. Prompts have Yes, No and a countdown; no answer counts as no, and the DM can answer, skip, set the time or turn them off.

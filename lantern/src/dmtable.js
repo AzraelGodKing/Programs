@@ -13,6 +13,7 @@ import { h } from "./dom.js";
 const LAYOUT_KEY = "lantern.dm.layouts";
 const SINCE_MS = 6 * 60 * 60 * 1000;
 const WEBHOOK_KEY = "lantern.dm.discord";
+const OWNER_KEY = "lantern.owner";
 let hooks = null;
 
 const when = (ms) => new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -132,6 +133,8 @@ function paintState(room) {
   filled(document.getElementById("dm-safety-form"), "veils", (b.safety?.veils || []).join("\n"));
   const next = document.getElementById("dm-next-now");
   if (next) next.textContent = b.next ? `Players see: ${[b.next.label, b.next.at ? new Date(b.next.at).toLocaleString() : ""].filter(Boolean).join(", ")}` : "No next session is set.";
+  const ownerBox = document.getElementById("dm-owner-key");
+  if (ownerBox && !ownerBox.value && document.activeElement !== ownerBox) ownerBox.value = localStorage.getItem(OWNER_KEY) || "";
   const keep = document.getElementById("dm-keep");
   if (keep) keep.textContent = room.keep ? "Let it expire after 7 idle days" : "Keep this table";
   const idle = document.getElementById("dm-idle-note");
@@ -321,7 +324,12 @@ function onClick(event) {
   if (id === "dm-watch-make") return void watchLink();
   if (id === "dm-keep") {
     const on = !hooks.room()?.keep;
-    return void board({ op: "keep", on }, on ? "This table is kept. It won't be deleted for being idle." : "This table expires again after 7 idle days.");
+    const owner = document.getElementById("dm-owner-key")?.value.trim() || "";
+    if (on) {
+      if (!owner) return void hooks.status("Type the owner key first.");
+      localStorage.setItem(OWNER_KEY, owner);
+    }
+    return void board({ op: "keep", on, owner }, on ? "This table is kept. It won't be deleted for being idle." : "This table expires again after 7 idle days.");
   }
   if (id === "dm-watch-off") {
     if (confirm("Turn the spectator link off? Everyone watching is shut out, and a new link is needed to watch again.")) void board({ op: "watch-off" }, "The spectator link is off.");

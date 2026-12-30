@@ -4,7 +4,7 @@ import { TableRoom } from "./room.js";
 
 export class Table extends DurableObject {
   room() {
-    return new TableRoom(this.ctx.storage);
+    return new TableRoom(this.ctx.storage, { ownerKey: this.env?.LANTERN_OWNER_KEY });
   }
 
   create() {

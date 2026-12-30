@@ -28,7 +28,7 @@ const TYPES = {
 
 
 function facade(code) {
-  if (!rooms.has(code)) rooms.set(code, new TableRoom(memoryStorage()));
+  if (!rooms.has(code)) rooms.set(code, new TableRoom(memoryStorage(), { ownerKey: process.env.LANTERN_OWNER_KEY }));
   const room = rooms.get(code);
   return {
     create: () => room.create(),

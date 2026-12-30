@@ -651,8 +651,9 @@ import { dmPalette } from "../lib/palette.js";
     </details>
     <details>
       <summary>Keep this table</summary>
-      <p class="hint">A table nobody uses for 7 days is deleted. A kept table never is: the code, secret, order, map, quests and notes stay until you turn this off.</p>
+      <p class="hint">A table nobody uses for 7 days is deleted. A kept table never is: the code, secret, order, map, quests and notes stay until you turn this off. Only the site owner can keep a table.</p>
       <p id="dm-keep-now" class="hint" role="status"></p>
+      <label>Owner key <input type="password" id="dm-owner-key" autocomplete="off" placeholder="Stays in this browser"></label>
       <button type="button" class="btn" id="dm-keep">Keep this table</button>
     </details>
     <details>
