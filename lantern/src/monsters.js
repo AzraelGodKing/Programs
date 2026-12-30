@@ -4,6 +4,7 @@
 
 import { parseReachRange, walkSpeed } from "./distance.js";
 import { legendaryCost } from "./prompts.js";
+import { SRD_USES, resourcesFrom } from "./resources.js";
 
 // Each attack is [name, to hit, damage, reach and range]: "5" is reach 5 ft,
 // "80/320" is range 80/320 ft, and "5,20/60" is a melee or thrown weapon.
@@ -27,6 +28,7 @@ const M = (name, cr, ac, hp, mods, attacks, extra = {}) => ({
   attacks: attacks.map(([attack, hit, damage, spec]) => ({ name: attack, hit, damage, ...reachRange(spec) })),
   speed: 30,
   size: "Medium",
+  ...(SRD_USES[name] ? { uses: SRD_USES[name].map((use) => ({ ...use, max: use.max || 1, left: use.max || 1 })) } : {}),
   ...extra,
 });
 
@@ -98,6 +100,10 @@ export function fromLibrary(monster) {
     reactionText: (monster?.reactions || []).filter((entry) => entry?.name).map((entry) => ({ name: String(entry.name).replace(/\.$/, ""), text: entry.text || "" })),
     // The first legendary entry is usually the "can take 3 legendary actions" rule, which has no name.
     legendText: (monster?.legendary || []).filter((entry) => entry?.name).map((entry) => ({ name: String(entry.name).replace(/\.$/, ""), text: entry.text || "", cost: legendaryCost(entry.name, entry.text) })),
+    ...(() => {
+      const { uses, notes } = resourcesFrom(monster);
+      return { uses, useNotes: notes };
+    })(),
   };
 }
 
@@ -135,6 +141,9 @@ export function monsterRows(monster, { count = 1, hidden = false, shared = true,
       ref: monster.name,
       ...(monster.reactionText?.length ? { reactionText: monster.reactionText.map((entry) => ({ ...entry })) } : {}),
       ...(monster.legendText?.length ? { legendText: monster.legendText.map((entry) => ({ ...entry })) } : {}),
+      // Each row gets its own counters, so a group never shares one breath weapon.
+      ...(monster.uses?.length ? { uses: monster.uses.map((use) => ({ ...use })) } : {}),
+      ...(monster.useNotes?.length ? { useNotes: [...monster.useNotes] } : {}),
       ...(hidden ? { hidden: true } : {}),
       ...(monster.legendary ? { legendary: { max: monster.legendary, used: 0 } } : {}),
       ...(monster.lair && index === 0 ? { lair: true } : {}),

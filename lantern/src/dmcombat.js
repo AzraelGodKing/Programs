@@ -12,6 +12,7 @@ import { fromLibrary, monsterRows, SRD_MONSTERS } from "./monsters.js";
 import { normalize } from "./store.js";
 import { postCombat } from "./table.js";
 import { DM_NAME } from "./names.js";
+import { resistanceLeft, useText } from "./resources.js";
 import { paintPrompt } from "./promptview.js";
 import { h } from "./dom.js";
 
@@ -205,6 +206,24 @@ export function combatRowBits(person) {
         "Lair",
       ]),
     ]));
+    if (person.uses?.length || person.useNotes?.length) {
+      // This row's own counters. Every one can be set by hand; text that did not parse stays plain text.
+      bits.push(h("div", { class: "combat-uses" }, [
+        ...(person.uses || []).map((use, index) => h("label", {}, [
+          useText(use),
+          h("input", {
+            type: "number",
+            min: "0",
+            max: String(use.max),
+            value: String(use.left),
+            "aria-label": `${use.name} uses left for ${person.name}`,
+            "data-combat-use": person.id,
+            "data-index": String(index),
+          }),
+        ])),
+        ...(person.useNotes || []).map((note) => h("p", { class: "hint" }, note)),
+      ]));
+    }
   }
   return bits;
 }
@@ -374,11 +393,19 @@ async function areaDamage(form) {
   }
   picked.clear();
   await hooks.save();
+  // A creature that failed and has Legendary Resistance left: the DM is asked, and a yes takes back the extra damage.
+  const success = (amount) => (form.elements.onsave.value === "none" ? 0 : Math.floor(amount / 2));
+  for (const result of results) {
+    if (!result.save || result.save.saved || !resistanceLeft(find(result.id))) continue;
+    const refund = Math.max(0, (result.before - result.hp) - Math.min(result.before, success(amount)));
+    await fight({ op: "resist-offer", id: result.id, save: saveName || "", total: result.save.total, refund });
+  }
 }
 
 /** Next and Back on the DM screen. Notes, like a lair action, land in the log. */
 export function stepTurn(direction) {
   const { order, notes } = advanceTurn(hooks.getOrder(), direction);
+  loggedTurns.add(order.turnStartedAt);
   hooks.setOrder(order);
   for (const note of notes) noteRoll(note, "note");
   void hooks.save();
@@ -531,6 +558,15 @@ async function onChange(event) {
     await fight({ op: "move-set", id: target.dataset.combatMoved, feet });
     return;
   }
+  if (target.dataset.combatUse) {
+    const person = find(target.dataset.combatUse);
+    const use = person?.uses?.[Number(target.dataset.index)];
+    if (!use) return;
+    use.left = Math.max(0, Math.min(use.max, Math.floor(Number(target.value)) || 0));
+    noteRoll(`${person.name}: ${useText(use)}.`, "note");
+    await hooks.save();
+    return;
+  }
   if (target.dataset.combatLegend) {
     const person = find(target.dataset.combatLegend);
     if (!person) return;
@@ -590,6 +626,8 @@ export function bootCombat(next) {
 // --- Prompts --------------------------------------------------------------------
 
 const loggedPrompts = new Set();
+// Turns whose notes (lair, recharge rolls) are already in the log, by when they started.
+const loggedTurns = new Set();
 let promptsPrimed = "";
 
 /** Answers a prompt, the DM's own or a player's, and logs what the server says happened. */
@@ -628,6 +666,12 @@ export function paintFight(room) {
     promptsPrimed = key;
   }
   for (const prompt of prompts) logPrompt(prompt);
+  // A turn the server moved on, like a hero's End turn, brings its notes here.
+  const turn = room?.order?.turnStartedAt;
+  if (turn && !loggedTurns.has(turn)) {
+    if (loggedTurns.size) for (const note of room.order.notes || []) noteRoll(note, "note");
+    loggedTurns.add(turn);
+  }
   const offset = (combat?.now || Date.now()) - Date.now();
   paintPrompt({
     prompts: prompts.filter((prompt) => prompt.to === DM_NAME),

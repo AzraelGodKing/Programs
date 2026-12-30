@@ -2,6 +2,7 @@
 
 import { MARKS } from "./marks.js";
 import { cleanReachRange } from "./distance.js";
+import { cleanUseNotes, cleanUses, rollRecharges } from "./resources.js";
 
 function int(value, fallback, min, max) {
   const n = Number(value);
@@ -84,6 +85,10 @@ function cleanMonsterBits(item) {
     const entries = item.legendText.slice(0, 6).map((entry) => ({ name: text(entry?.name, 60), text: text(entry?.text, 200), cost: int(entry?.cost, 1, 1, 5) })).filter((entry) => entry.name);
     if (entries.length) bits.legendText = entries;
   }
+  const uses = cleanUses(item.uses);
+  if (uses.length) bits.uses = uses;
+  const useNotes = cleanUseNotes(item.useNotes);
+  if (useNotes.length) bits.useNotes = useNotes;
   // The stat block this row came from, by name, so screens can look up speed and text instead of copying them.
   const ref = text(item.ref, 80);
   if (ref) bits.ref = ref;
@@ -128,7 +133,7 @@ export function cleanOrder(input) {
  * each timed condition, and the one whose turn starts gets its legendary
  * actions back. Returns notes worth saying, like a lair action.
  */
-export function advanceTurn(input, direction = 1, now = Date.now()) {
+export function advanceTurn(input, direction = 1, now = Date.now(), rollD6 = () => 1 + Math.floor(Math.random() * 6)) {
   const order = cleanOrder(input);
   const list = sortOrder(order.combatants);
   const notes = [];
@@ -166,6 +171,8 @@ export function advanceTurn(input, direction = 1, now = Date.now()) {
   }
   const starting = order.combatants.find((person) => person.id === order.activeId);
   if (starting?.legendary) starting.legendary.used = 0;
+  // Spent recharge abilities roll at the start of the creature's own turn. The notes stay DM-only.
+  if (direction > 0 && starting) notes.push(...rollRecharges(starting, rollD6));
   if (direction > 0 && list[0].id === order.activeId) {
     for (const person of order.combatants) if (person.lair) notes.push(`Lair action for ${person.name}, on initiative 20.`);
   }
@@ -181,7 +188,7 @@ export function advanceTurn(input, direction = 1, now = Date.now()) {
 export function playerOrder(input, viewer = "player") {
   const order = cleanOrder(input);
   const shown = order.combatants.filter((person) => !person.hidden || (viewer === "player" && person.seat)).map((person) => {
-    const { mods, attacks, legendary, lair, ref, reactionText, legendText, uses, ...rest } = person;
+    const { mods, attacks, legendary, lair, ref, reactionText, legendText, uses, useNotes, ...rest } = person;
     return rest;
   });
   const activeHidden = order.activeId && !shown.some((person) => person.id === order.activeId);

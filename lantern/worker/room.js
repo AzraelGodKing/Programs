@@ -5,7 +5,8 @@ import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
 import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
 import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction, turnStarting } from "../src/combatstate.js";
-import { attackHits, cleanPromptSettings, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
+import { attackHits, cleanPromptSettings, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, resistancePrompt, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
+import { resistanceLeft } from "../src/resources.js";
 import { moveFeet } from "../src/distance.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
 import { cleanRollSettings, finishD100, flipCoin, rollLine, startRoll, stopCoin } from "../src/abilityroll.js";
@@ -747,6 +748,19 @@ export class TableRoom {
         }
         return { ...(await reply()), hits, ac: target.ac + bonus };
       }
+      case "resist-offer": {
+        // A creature failed a save on the DM's screen. With Legendary Resistance left, the DM is asked.
+        if (who.role !== "dm") throw new TableError("Only the DM offers Legendary Resistance.");
+        const person = order.combatants.find((item) => item.id === payload.id);
+        if (!person) throw new TableError("That row is gone.");
+        const left = resistanceLeft(person);
+        if (!left) return { ...(await reply()), offered: false };
+        const save = typeof payload.save === "string" ? payload.save.slice(0, 12) : "";
+        const prompt = resistancePrompt({ id: hexId(), person, left, save: save || "the", total: intField(payload.total, 0, -20, 99), refund: intField(payload.refund, 0, 0, 9999), now, settings: combat.settings });
+        combat.prompts = trimPrompts([...combat.prompts.filter((item) => !(item.kind === "resistance" && item.row === person.id && item.status === "pending")), prompt]);
+        await this.storage.put("combat", combat);
+        return { ...(await reply()), offered: true };
+      }
       case "answer":
       case "skip": {
         const prompt = combat.prompts.find((item) => item.id === payload.id);
@@ -767,7 +781,8 @@ export class TableRoom {
           }
         } else {
           if (!option) throw new TableError("Pick one of the choices.");
-          const out = incapacitated(row);
+          // Legendary Resistance is no action, so it works while incapacitated. Everything else does not.
+          const out = prompt.kind === "resistance" ? "" : incapacitated(row);
           if (out) throw new TableError(`${row.name} cannot act while ${out}.`);
           if (prompt.kind === "opportunity" || prompt.kind === "shield") {
             if (reactionUsed(combat, row.id)) throw new TableError("That reaction is already used this round.");
@@ -779,6 +794,14 @@ export class TableRoom {
             changedOrder = true;
           } else if (prompt.kind === "opportunity") {
             prompt.result = `${row.name} takes an opportunity attack on ${target?.name || "the mover"}: ${option.label}.`;
+          } else if (prompt.kind === "resistance") {
+            const use = (row.uses || []).find((item) => item.resist);
+            if (!use || use.left <= 0) throw new TableError(`${row.name} has no Legendary Resistance left.`);
+            use.left -= 1;
+            const refund = Math.min(prompt.held?.damage || 0, row.maxHp - row.hp);
+            row.hp += refund;
+            changedOrder = true;
+            prompt.result = `${row.name} uses Legendary Resistance and succeeds instead${refund ? `, taking back ${refund} damage (now ${row.hp}/${row.maxHp})` : ""}. ${use.left} left today.`;
           } else if (prompt.kind === "legendary") {
             const left = (row.legendary?.max || 0) - (row.legendary?.used || 0);
             const cost = option.cost || 1;

@@ -224,6 +224,24 @@ export function landHeld(order, prompt, bonus = 0) {
   return `${held.attack} hits ${target.name} for ${held.damage}, now ${target.hp}/${target.maxHp}.${concentration}`;
 }
 
+// --- Legendary Resistance -----------------------------------------------------
+
+/** After a failed save: ask the DM whether the creature uses Legendary Resistance. `refund` is the damage that success would take back. */
+export function resistancePrompt({ id, person, left, save, total, refund, now, settings }) {
+  return cleanPrompt({
+    id,
+    kind: "resistance",
+    to: DM_NAME,
+    row: person.id,
+    target: person.id,
+    trigger: `${person.name} fails a ${save} save with ${total}. Use Legendary Resistance to succeed instead?`,
+    options: [{ id: "resist", label: `Use it (${left} of the day left)` }],
+    held: { attacker: "", attack: `${save} save`, total, natural: 0, damage: refund },
+    created: now,
+    expiresAt: expiry(settings, now),
+  });
+}
+
 // --- Legendary actions --------------------------------------------------------
 
 /** "Wing Attack (Costs 2 Actions)" is 2; anything else is 1. */
