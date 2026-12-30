@@ -101,7 +101,7 @@ export function createMapView(mount, hooks = {}) {
       node.style.setProperty("--token", token.color);
       node.textContent = tokenLabel(token.name);
       node.title = token.name;
-      node.setAttribute("aria-label", `${token.name}${token.hidden ? ", hidden from players" : ""}${own ? ", your token" : ""}, column ${token.x + 1}, row ${token.y + 1}`);
+      node.setAttribute("aria-label", `${token.name}${token.hidden ? (state.dm ? ", hidden from players" : ", hidden") : ""}${own ? ", your token" : ""}, column ${token.x + 1}, row ${token.y + 1}`);
       node.setAttribute("aria-pressed", token.id === state.selected ? "true" : "false");
       if (!state.dm && !own) node.tabIndex = -1;
       return node;

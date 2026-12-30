@@ -44,8 +44,14 @@ export function cleanToken(raw, cols, rows) {
   if (raw.hidden === true) token.hidden = true;
   const seat = words(raw.seat, 40);
   if (seat) token.seat = seat;
+  if (typeof raw.combatantId === "string" && ROW_ID.test(raw.combatantId)) token.combatantId = raw.combatantId;
   return token;
 }
+
+const ROW_ID = /^[A-Za-z0-9-]{1,80}$/;
+
+/** A hero's token, by its kind or its seat. A hidden hero still sees their own token. */
+export const heroToken = (token) => token.kind === "pc" || Boolean(token.seat);
 
 export function cleanMap(raw) {
   const base = { ...blankMap(), ...(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) };
@@ -108,10 +114,78 @@ export function mapFor(input, who) {
   const map = cleanMap(input);
   if (who?.role === "dm") return map;
   if (!map.on) return null;
+  const player = who?.role === "player";
   return {
     ...map,
-    tokens: map.tokens.filter((token) => !token.hidden && (token.kind === "pc" || !fogged(map, token.x, token.y))),
+    tokens: map.tokens
+      .filter((token) => (!token.hidden || (player && heroToken(token))) && (token.kind === "pc" || !fogged(map, token.x, token.y))),
   };
+}
+
+/**
+ * Ties tokens to order rows. A link to a row that is gone is cleared. A token
+ * with no link takes the row with its seat, then the one row with its exact
+ * name. A linked pair is hidden if either side is, so linking never reveals.
+ * Returns copies and whether anything changed.
+ */
+export function linkTokens(mapInput, orderInput) {
+  const map = { ...mapInput, tokens: mapInput.tokens.map((token) => ({ ...token })) };
+  const rows = orderInput.combatants.map((person) => ({ ...person }));
+  const order = { ...orderInput, combatants: rows };
+  const byId = new Map(rows.map((person) => [person.id, person]));
+  let changed = false;
+  for (const token of map.tokens) {
+    if (token.combatantId && !byId.has(token.combatantId)) {
+      delete token.combatantId;
+      changed = true;
+    }
+  }
+  const taken = () => new Set(map.tokens.map((token) => token.combatantId).filter(Boolean));
+  const join = (token, person) => {
+    token.combatantId = person.id;
+    changed = true;
+  };
+  for (const token of map.tokens) {
+    if (token.combatantId || !token.seat) continue;
+    const seat = token.seat.toLowerCase();
+    const free = taken();
+    const matches = rows.filter((person) => !free.has(person.id) && (person.seat || "").toLowerCase() === seat);
+    if (matches.length === 1) join(token, matches[0]);
+  }
+  for (const token of map.tokens) {
+    if (token.combatantId) continue;
+    const free = taken();
+    const matches = rows.filter((person) => !free.has(person.id) && person.name === token.name);
+    const twins = map.tokens.filter((other) => !other.combatantId && other.name === token.name);
+    if (matches.length === 1 && twins.length === 1) join(token, matches[0]);
+  }
+  for (const token of map.tokens) {
+    const person = token.combatantId && byId.get(token.combatantId);
+    if (person && Boolean(token.hidden) !== Boolean(person.hidden)) {
+      token.hidden = true;
+      person.hidden = true;
+      changed = true;
+    }
+  }
+  return { map, order, changed };
+}
+
+/** One hidden switch: the row and every token linked to it, or a lone token. */
+export function setHidden(mapInput, orderInput, { rowId = "", tokenId = "" }, hidden) {
+  const map = { ...mapInput, tokens: mapInput.tokens.map((token) => ({ ...token })) };
+  const order = { ...orderInput, combatants: orderInput.combatants.map((person) => ({ ...person })) };
+  const token = tokenId ? map.tokens.find((item) => item.id === tokenId) : null;
+  const id = rowId || token?.combatantId || "";
+  const row = id ? order.combatants.find((person) => person.id === id) : null;
+  if (!row && !token) return null;
+  const apply = (item) => {
+    if (hidden) item.hidden = true;
+    else delete item.hidden;
+  };
+  if (row) apply(row);
+  if (token) apply(token);
+  if (row) for (const item of map.tokens) if (item.combatantId === row.id) apply(item);
+  return { map, order, row, token };
 }
 
 /** Two letters for a token: "Goblin 2" is G2, "Mira Thorn" is MT, "Orc" is OR. */

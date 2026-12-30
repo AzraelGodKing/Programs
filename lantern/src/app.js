@@ -116,7 +116,7 @@ import {
 } from "./extras.js";
 import { armorClass } from "./armor.js";
 import { blankDeath, cleanDeath, cleanOrder, sortOrder } from "./order.js";
-import { DM_NAME, SOLO_ROOM, fetchRoom, joinRoom, loadSeat, normalizeCode, postBoard, postBuyback, postInitiative, postTalk, postVitals, pushTable, rollSummary, saveSeat, sharedSnapshot } from "./table.js";
+import { DM_NAME, SOLO_ROOM, fetchRoom, joinRoom, loadSeat, normalizeCode, postBoard, postBuyback, postCombat, postInitiative, postTalk, postVitals, pushTable, rollSummary, saveSeat, sharedSnapshot } from "./table.js";
 import { mentions, paintHere, paintPins, paintTalk, paintTargets, typingLine } from "./talk.js";
 import { bootTextSize } from "./textsize.js";
 import { bootDisplay } from "./display.js";
@@ -1204,6 +1204,7 @@ function deathPips(person, editable) {
 function readOnlyRow(person, active) {
   return h("article", { class: active ? "combatant is-active" : person.hp <= 0 ? "combatant is-down" : "combatant" }, [
     h("p", {}, `${person.name} · init ${person.init} · ${person.hp}/${person.maxHp} · AC ${person.ac ?? "—"}`),
+    person.hidden ? h("p", { class: "hint" }, "Hidden from the creatures. Spectators do not see this row.") : null,
     person.exhaustion ? h("p", { class: "hint" }, `Exhaustion ${person.exhaustion}`) : null,
     person.marks?.length ? h("p", { class: "hint" }, person.marks.join(", ")) : null,
     person.hp <= 0 ? deathPips(person, false) : null,
@@ -4311,6 +4312,13 @@ function saveTurn(turn) {
   try { localStorage.setItem(TURN_KEY, JSON.stringify(turn)); } catch { /* the helper still works for this page */ }
 }
 
+/** At a shared table the server keeps the reaction; playing solo, this page does. */
+function reactionSpent(facts = turnFacts()) {
+  if (!atSharedTable()) return loadTurn().reaction;
+  const mine = facts.list.find(isMine);
+  return Boolean(mine && lastRoom?.combat?.reactions?.[mine.id]);
+}
+
 const ECONOMY = [["action", "Action"], ["bonus", "Bonus action"], ["move", "Movement"], ["object", "Object interaction"]];
 
 function paintTurnHelper() {
@@ -4323,6 +4331,7 @@ function paintTurnHelper() {
     turn.reaction = false;
     saveTurn(turn);
   }
+  const reacted = reactionSpent(facts);
   const helper = document.getElementById("turn-helper");
   const strip = document.getElementById("turn-strip");
   const inFight = Boolean(facts.active || facts.order.hiddenTurn) && facts.list.some(isMine);
@@ -4337,7 +4346,7 @@ function paintTurnHelper() {
         "aria-pressed": turn.used[id] ? "true" : "false",
       }, label))) : null,
       inFight ? h("div", { class: "turn-actions" }, present([
-        h("button", { type: "button", class: "btn", "data-action": "use-reaction", disabled: turn.reaction ? "disabled" : null }, turn.reaction ? "Reaction used" : "Use your reaction"),
+        h("button", { type: "button", class: "btn", "data-action": "use-reaction", disabled: reacted ? "disabled" : null }, reacted ? "Reaction used" : "Use your reaction"),
         facts.mine ? h("button", { type: "button", class: "btn primary", "data-action": "end-turn" }, "End turn") : null,
       ])) : null,
     ]));
@@ -4348,7 +4357,7 @@ function paintTurnHelper() {
       strip.replaceChildren(...present([
         h("p", {}, facts.mine ? `Your turn, round ${facts.order.round}.` : !facts.active ? "Something unseen is acting." : facts.nextMine ? `${facts.active.name} is acting. You are up next.` : `${facts.active.name} is acting.`),
         h("span", { id: "turn-timer", class: "hint" }, turnTimerText(facts.order)),
-        !facts.mine && !turn.reaction ? h("span", { class: "here-chip" }, "Reaction ready") : null,
+        !facts.mine && !reacted ? h("span", { class: "here-chip" }, "Reaction ready") : null,
         facts.mine ? h("button", { type: "button", class: "btn primary", "data-action": "end-turn", "aria-keyshortcuts": "E" }, "End turn") : null,
       ]));
     }
@@ -4378,12 +4387,25 @@ function useEconomy(id) {
 }
 
 async function useReaction() {
-  const turn = loadTurn();
-  if (turn.reaction) return;
-  turn.reaction = true;
-  saveTurn(turn);
-  paintTurnHelper();
   const seat = loadSeat();
+  if (atSharedTable()) {
+    if (reactionSpent()) return;
+    try {
+      const result = await postCombat(seat.room, { op: "reaction-use" }, seat.token);
+      if (lastRoom && result.combat) lastRoom.combat = result.combat;
+      if (result.order) applySharedOrder(result.order);
+    } catch (error) {
+      setSaveStatus(error.message);
+      return;
+    }
+    paintTurnHelper();
+  } else {
+    const turn = loadTurn();
+    if (turn.reaction) return;
+    turn.reaction = true;
+    saveTurn(turn);
+    paintTurnHelper();
+  }
   const name = state.character.name || seat.name;
   persist(`${name} uses a reaction.`);
   if (atSharedTable()) {

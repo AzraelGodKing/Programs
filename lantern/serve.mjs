@@ -43,6 +43,7 @@ function facade(code) {
     setVitals: (token, body) => room.setVitals(token, body),
     board: (token, body) => room.board(token, body),
     map: (token, body) => room.map(token, body),
+    combat: (token, body) => room.combat(token, body),
     recap: (token, body) => room.recap(token, body),
   };
 }

@@ -70,6 +70,7 @@ const ROOM_POSTS = [
   [/\/buyback\/?$/i, (stub, token, body) => stub.tradeBuyback(token, body), (buybacks) => ({ ok: true, buybacks })],
   [/\/board\/?$/i, (stub, token, body) => stub.board(token, body), same],
   [/\/map\/?$/i, (stub, token, body) => stub.map(token, body), same],
+  [/\/combat\/?$/i, (stub, token, body) => stub.combat(token, body), same],
   [/\/recap\/?$/i, (stub, token, body) => stub.recap(token, body), same],
   [/\/talk\/?$/i, (stub, token, body) => stub.talk(token, body), (stored) => ({ ok: true, message: stored })],
 ];

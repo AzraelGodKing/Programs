@@ -44,7 +44,7 @@ function paintTokens(map) {
     h("button", { type: "button", class: "text-btn", "data-map-pick": token.id, "aria-pressed": token.id === selected ? "true" : "false" }, token.name),
     h("span", { class: "hint" }, `${KIND_NAME[token.kind]}${token.seat ? `, ${token.seat} moves it` : ""}${token.hidden ? ", hidden" : fogged(map, token.x, token.y) && token.kind !== "pc" ? ", in the fog" : ""}`),
     h("button", { type: "button", class: "text-btn", "data-map-hide": token.id, "data-on": token.hidden ? "false" : "true" }, token.hidden ? "Show" : "Hide"),
-    h("button", { type: "button", class: "text-btn", "data-map-size": token.id, "data-size": String(token.size >= 3 ? 1 : token.size + 1), title: "Medium, Large, Huge" }, `Size ${token.size}`),
+    h("button", { type: "button", class: "text-btn", "data-map-size": token.id, "data-size": String(token.size >= 4 ? 1 : token.size + 1), title: "Medium, Large, Huge, Gargantuan" }, `Size ${token.size}`),
     h("button", { type: "button", class: "text-btn danger", "data-map-remove": token.id }, "Remove"),
   ])) : [h("p", { class: "empty" }, "No tokens yet. Add the party, the creatures in the order, or one by name.")]));
 }
@@ -101,11 +101,12 @@ async function setImage(file) {
 
 async function addFromOrder() {
   const order = hooks.order();
-  const have = new Set((local?.tokens || []).map((token) => token.name.toLowerCase()));
-  const fresh = (order?.combatants || []).filter((person) => !have.has(person.name.toLowerCase()));
+  const linked = new Set((local?.tokens || []).map((token) => token.combatantId).filter(Boolean));
+  const have = new Set((local?.tokens || []).filter((token) => !token.combatantId).map((token) => token.name.toLowerCase()));
+  const fresh = (order?.combatants || []).filter((person) => !linked.has(person.id) && !have.has(person.name.toLowerCase()));
   if (!fresh.length) return say("Everyone in the order is already on the map.");
   for (const person of fresh) {
-    const added = await send({ op: "token-add", name: person.name, kind: person.seat ? "pc" : "foe", seat: person.seat || "", hidden: person.hidden === true });
+    const added = await send({ op: "token-add", name: person.name, kind: person.seat ? "pc" : "foe", seat: person.seat || "", hidden: person.hidden === true, combatantId: person.id });
     if (!added) return;
   }
   say(`Added ${fresh.length} from the order.`);

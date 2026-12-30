@@ -160,10 +160,13 @@ export function advanceTurn(input, direction = 1, now = Date.now()) {
   return { order: cleanOrder(order), notes: order.notes };
 }
 
-/** What players may see: hidden creatures are left out. */
-export function playerOrder(input) {
+/**
+ * What players may see. A hidden creature is left out. A hidden hero stays,
+ * marked hidden, so nobody loses themselves; a spectator sees no hidden row.
+ */
+export function playerOrder(input, viewer = "player") {
   const order = cleanOrder(input);
-  const shown = order.combatants.filter((person) => !person.hidden).map((person) => {
+  const shown = order.combatants.filter((person) => !person.hidden || (viewer === "player" && person.seat)).map((person) => {
     const { mods, attacks, legendary, lair, ...rest } = person;
     return rest;
   });

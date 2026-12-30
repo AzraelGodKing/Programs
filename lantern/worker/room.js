@@ -3,7 +3,8 @@
 import { advanceTurn, blankDeath, blankOrder, cleanOrder, playerOrder } from "../src/order.js";
 import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
-import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, mapFor, paintFog, resizeMap } from "../src/mapgrid.js";
+import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
+import { cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction } from "../src/combatstate.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
 import { cleanRollSettings, finishD100, flipCoin, rollLine, startRoll, stopCoin } from "../src/abilityroll.js";
 
@@ -438,7 +439,7 @@ export class TableRoom {
         buybacks: [],
         messages: ((await this.storage.get("messages")) || []).filter((message) => !message.to),
         board: boardFor(cleanBoard(await this.storage.get("board")), who),
-        order: playerOrder(order),
+        order: playerOrder(order, "watch"),
         map,
       };
     }
@@ -478,6 +479,7 @@ export class TableRoom {
       buybacks: buybacks.map((line) => ({ ...line })),
       messages,
       order: who.role === "dm" ? order : playerOrder(order),
+      combat: combatFor(await this.storage.get("combat"), order, who),
       map,
       watch: who.role === "dm" ? Boolean((await this.storage.get("meta")).watchToken) : undefined,
       locked: false,
@@ -494,6 +496,7 @@ export class TableRoom {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new TableError("Expected an object.");
     const now = Date.now();
     let map = cleanMap(await this.storage.get("map"));
+    let order = cleanOrder((await this.storage.get("order")) || blankOrder());
     const op = payload.op;
     if (op === "image-get") {
       if (who.role !== "dm" && !map.on) throw new TableError("The map is not out yet.");
@@ -510,7 +513,7 @@ export class TableRoom {
       const { x, y } = payload;
       if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= map.cols || y >= map.rows) throw new TableError("That is off the map.");
       if (who.role !== "dm") {
-        if (!map.on || piece.hidden || (piece.seat || "").toLowerCase() !== who.name.toLowerCase()) throw new TableError("Move your own token.");
+        if (!map.on || (piece.seat || "").toLowerCase() !== who.name.toLowerCase()) throw new TableError("Move your own token.");
         if (fogged(map, x, y)) throw new TableError("You cannot see that far yet.");
       }
       piece.x = x;
@@ -556,9 +559,10 @@ export class TableRoom {
         }
         case "token-edit": {
           const piece = find();
-          const next = cleanToken({ ...piece, ...(typeof payload.name === "string" ? { name: payload.name } : {}), ...(typeof payload.hidden === "boolean" ? { hidden: payload.hidden } : {}), ...(payload.size ? { size: payload.size } : {}) }, map.cols, map.rows);
+          const next = cleanToken({ ...piece, ...(typeof payload.name === "string" ? { name: payload.name } : {}), ...(payload.size ? { size: payload.size } : {}) }, map.cols, map.rows);
           if (!next) throw new TableError("Name the token.");
           map.tokens = map.tokens.map((item) => (item.id === piece.id ? next : item));
+          if (typeof payload.hidden === "boolean") ({ map, order } = setHidden(map, order, { tokenId: piece.id }, payload.hidden));
           break;
         }
         case "token-remove":
@@ -576,9 +580,69 @@ export class TableRoom {
           throw new TableError("The map does not know that.");
       }
     }
-    await this.storage.put("map", map);
+    const saved = await this.commitOrder(order, map);
     await this.storage.setAlarm(now + IDLE_MS);
-    return { ok: true, map: mapFor(map, who) };
+    return { ok: true, map: mapFor(saved.map, who), ...(who.role === "dm" ? { order: saved.order } : {}) };
+  }
+
+  /**
+   * Every order write goes through here: tokens are linked to rows, and the
+   * fight state follows the turn. Pass the map when it changed too.
+   */
+  async commitOrder(orderInput, mapInput) {
+    const map = mapInput || cleanMap(await this.storage.get("map"));
+    const linked = linkTokens(map, cleanOrder(orderInput));
+    const order = cleanOrder(linked.order);
+    const combat = followOrder(await this.storage.get("combat"), order);
+    const writes = { order, combat };
+    if (mapInput || linked.changed) writes.map = cleanMap(linked.map);
+    await this.storage.put(writes);
+    return { order, map: writes.map || map, combat };
+  }
+
+  /** Fight state with its own rules: reactions and the one hidden switch. */
+  async combat(token, payload) {
+    if (!await this.storage.get("meta")) return null;
+    const who = await this.role(token);
+    if (!who) throw new TableError("Sit down before you join the fight.");
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new TableError("Expected an object.");
+    const now = Date.now();
+    const order = cleanOrder((await this.storage.get("order")) || blankOrder());
+    const combat = cleanCombat(await this.storage.get("combat"));
+    const reply = async (next) => {
+      await this.storage.setAlarm(now + IDLE_MS);
+      const shown = next || order;
+      return { ok: true, combat: combatFor(await this.storage.get("combat"), shown, who), order: who.role === "dm" ? shown : playerOrder(shown) };
+    };
+    switch (payload.op) {
+      case "reaction-use": {
+        const mine = who.role === "dm"
+          ? order.combatants.find((person) => person.id === payload.id)
+          : order.combatants.find((person) => (person.seat || "").toLowerCase() === who.name.toLowerCase());
+        if (!mine) throw new TableError(who.role === "dm" ? "That row is gone." : "You are not in the order yet.");
+        if (reactionUsed(combat, mine.id)) throw new TableError("That reaction is already used this round.");
+        const out = incapacitated(mine);
+        if (out && who.role !== "dm") throw new TableError(`No reactions while ${out}.`);
+        await this.storage.put("combat", setReaction(combat, mine.id, true));
+        return reply();
+      }
+      case "reaction-set": {
+        if (who.role !== "dm") throw new TableError("Only the DM resets a reaction.");
+        if (!order.combatants.some((person) => person.id === payload.id)) throw new TableError("That row is gone.");
+        await this.storage.put("combat", setReaction(combat, payload.id, payload.used === true));
+        return reply();
+      }
+      case "hide": {
+        if (who.role !== "dm") throw new TableError("Only the DM hides things.");
+        const map = cleanMap(await this.storage.get("map"));
+        const changed = setHidden(map, order, { rowId: typeof payload.id === "string" ? payload.id : "", tokenId: typeof payload.token === "string" ? payload.token : "" }, payload.hidden !== false);
+        if (!changed) throw new TableError("That is gone.");
+        const saved = await this.commitOrder(changed.order, changed.map);
+        return reply(saved.order);
+      }
+      default:
+        throw new TableError("The fight does not know that.");
+    }
   }
 
   /** Posts the recap and the next session to a Discord channel. The webhook address is used once and not kept. */
@@ -708,9 +772,17 @@ export class TableRoom {
     const who = await this.role(token);
     if (!who || who.role !== "dm") throw new TableError("Only the DM moves the order.");
     const order = cleanOrder(payload);
-    await this.storage.put("order", order);
+    // Hidden has its own switch, so a stale save cannot reveal a creature or hide one again.
+    const stored = new Map(cleanOrder((await this.storage.get("order")) || blankOrder()).combatants.map((person) => [person.id, person]));
+    for (const person of order.combatants) {
+      const before = stored.get(person.id);
+      if (!before) continue;
+      if (before.hidden) person.hidden = true;
+      else delete person.hidden;
+    }
+    const saved = await this.commitOrder(order);
     await this.storage.setAlarm(Date.now() + IDLE_MS);
-    return order;
+    return saved.order;
   }
 
   async rollInitiative(token, payload) {
@@ -767,8 +839,7 @@ export class TableRoom {
         order: sequence,
       });
     }
-    const next = cleanOrder(order);
-    await this.storage.put("order", next);
+    const { order: next } = await this.commitOrder(order);
     await this.storage.setAlarm(Date.now() + IDLE_MS);
     return playerOrder(next);
   }
@@ -794,8 +865,7 @@ export class TableRoom {
       person.marks = [...new Set(payload.marks.filter((mark) => MARKS.includes(mark)))];
     }
     if (person.hp > 0) person.death = blankDeath();
-    const next = cleanOrder(order);
-    await this.storage.put("order", next);
+    const { order: next } = await this.commitOrder(order);
     await this.storage.setAlarm(Date.now() + IDLE_MS);
     return playerOrder(next);
   }
@@ -839,8 +909,7 @@ export class TableRoom {
       if (!order.started || !active || (who.role !== "dm" && active.seat.toLowerCase() !== who.name.toLowerCase())) {
         throw new TableError("It is not your turn.");
       }
-      const next = advanceTurn(order, 1, now).order;
-      await this.storage.put("order", next);
+      const { order: next } = await this.commitOrder(advanceTurn(order, 1, now).order);
       await this.storage.setAlarm(now + IDLE_MS);
       return { ok: true, order: who.role === "dm" ? next : playerOrder(next) };
     }

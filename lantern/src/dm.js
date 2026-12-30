@@ -1368,6 +1368,11 @@ function boot() {
     room: () => lastRoom,
     status: setStatus,
     code: () => code,
+    token: () => dmToken,
+    refresh: () => {
+      signature = "";
+      renderDmOrder();
+    },
   });
   document.getElementById("dm-turn-next")?.addEventListener("click", () => dmStep(1));
   document.getElementById("dm-turn-back")?.addEventListener("click", () => dmStep(-1));

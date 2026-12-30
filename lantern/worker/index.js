@@ -55,6 +55,10 @@ export class Table extends DurableObject {
     return this.room().map(token, payload);
   }
 
+  combat(token, payload) {
+    return this.room().combat(token, payload);
+  }
+
   recap(token, payload) {
     return this.room().recap(token, payload);
   }

@@ -9,6 +9,7 @@ import { MARKS } from "./marks.js";
 import { advanceTurn, cleanOrder } from "./order.js";
 import { fromLibrary, monsterRows, SRD_MONSTERS } from "./monsters.js";
 import { normalize } from "./store.js";
+import { postCombat } from "./table.js";
 import { h } from "./dom.js";
 
 const LOG_CAP = 30;
@@ -100,7 +101,8 @@ export function combatRowBits(person) {
       "Pick",
     ]),
     person.hidden ? h("span", { class: "tag hidden-tag" }, "Hidden") : null,
-    monster ? h("button", { type: "button", class: "text-btn", "data-combat-hide": person.id }, person.hidden ? "Reveal" : "Hide") : null,
+    h("button", { type: "button", class: "text-btn", "data-combat-hide": person.id }, person.hidden ? "Reveal" : "Hide"),
+    reactionChip(person),
     h("button", { type: "button", class: "text-btn", "data-combat-delay": person.id }, "Delay"),
     ...Object.entries(person.durations || {}).map(([mark, rounds]) => h("span", { class: "tag" }, `${mark} · ${rounds} rd`)),
   ]));
@@ -142,6 +144,33 @@ export function combatRowBits(person) {
     ]));
   }
   return bits;
+}
+
+/** The server's reaction state for a row. Tapping it flips it, for the DM's override. */
+function reactionChip(person) {
+  const used = hooks?.room()?.combat?.reactions?.[person.id] === true;
+  return h("button", {
+    type: "button",
+    class: "chip",
+    "aria-pressed": used ? "true" : "false",
+    "data-combat-reaction": person.id,
+    "data-used": used ? "true" : "false",
+  }, used ? "Reaction used" : "Reaction ready");
+}
+
+/** Sends one fight change to the server and takes its order back. */
+async function fight(body) {
+  try {
+    const result = await postCombat(hooks.code(), body, hooks.token());
+    if (result.order) hooks.setOrder(cleanOrder(result.order));
+    const room = hooks.room();
+    if (room && result.combat) room.combat = result.combat;
+    hooks.refresh?.();
+    return result;
+  } catch (error) {
+    hooks.status(error.message);
+    return null;
+  }
 }
 
 // --- Actions ------------------------------------------------------------------
@@ -274,10 +303,15 @@ async function onClick(event) {
   if (hide) {
     const person = find(hide.dataset.combatHide);
     if (!person) return;
-    if (person.hidden) delete person.hidden;
-    else person.hidden = true;
-    noteRoll(`${person.name} is ${person.hidden ? "hidden from" : "revealed to"} the players.`, "note");
-    await hooks.save();
+    const hidden = !person.hidden;
+    if (await fight({ op: "hide", id: person.id, hidden })) {
+      noteRoll(`${person.name} is ${hidden ? "hidden" : "revealed"}, on the order and the map.`, "note");
+    }
+    return;
+  }
+  const reaction = target.closest("[data-combat-reaction]");
+  if (reaction) {
+    await fight({ op: "reaction-set", id: reaction.dataset.combatReaction, used: reaction.dataset.used !== "true" });
     return;
   }
   const delay = target.closest("[data-combat-delay]");
@@ -363,7 +397,7 @@ async function onChange(event) {
   }
 }
 
-/** Wires the Order module. hooks: getOrder, setOrder, save, room, status, code. */
+/** Wires the Order module. hooks: getOrder, setOrder, save, room, status, code, token, refresh. */
 export function bootCombat(next) {
   hooks = next;
   loadLog();

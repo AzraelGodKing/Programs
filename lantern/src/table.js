@@ -216,6 +216,18 @@ export async function postBoard(code, body, token = loadSeat().token) {
   return response.json();
 }
 
+/** Fight state the server owns: reactions, the hidden switch, and later prompts. */
+export async function postCombat(code, body, token = loadSeat().token) {
+  const response = await fetch(`/api/rooms/${normalizeCode(code)}/combat`, {
+    method: "POST",
+    headers: tokenHeaders(token),
+    body: JSON.stringify(body),
+  });
+  if (response.status === 404) throw new Error("No table with that code.");
+  if (!response.ok) throw new Error(await readError(response, "The fight did not take that."));
+  return response.json();
+}
+
 export async function postMap(code, body, token = loadSeat().token) {
   const response = await fetch(`/api/rooms/${normalizeCode(code)}/map`, {
     method: "POST",
