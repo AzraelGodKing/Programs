@@ -4,6 +4,9 @@
 
 ### Added
 
+- Lantern automates more of a fight, by 2014 rules. The server now keeps reactions, so a stale DM save can't restore a spent one, and a reaction comes back at the start of its owner's turn. Map tokens link to order rows and share one Hide switch; a hidden hero keeps their own row and token. Attacks on the DM screen pick a target with distance, reach and range, large creatures, height, and either diagonal rule, and movement counts against speed.
+- Lantern asks "Do you want to react?": opportunity attacks when a creature walks out of reach, Shield when a creature's attack hits a hero who knows it (the damage waits for the answer), and legendary actions for the DM at the end of each turn. Prompts have Yes, No and a countdown; no answer counts as no, and the DM can answer, skip, set the time or turn them off.
+- Lantern tracks creature resources per row: recharge abilities roll at the start of the creature's turn, uses per day count down, and Legendary Resistance is offered after a failed save. The DM can set any counter by hand. Old tables, saved nights and Library files load as before.
 - Lantern has a new look. Every page shares one shell: a side rail with the seat's tools (Dice, Initiative, Pack, Notes, Table, Party, Battle map) or the DM's modules, with icons, and on a phone the same list as a bottom bar with the extra buttons under More. The home page is rebuilt around two big cards, Sit down and Run the table. Buttons, fields, cards and pop-ups are tidier, and pop-ups slide up from the bottom on a phone. Ctrl+K (Cmd+K) jumps to any module or action. A Theme menu offers Ember, Midnight and Parchment (a light theme); Auto keeps Ember for players and Midnight for the DM. Nothing about how the table works changed: same links, same codes, same saved nights.
 - Lantern is now built with Astro, Vue and Tailwind CSS, like azraelsmods.com. `npm start` builds first. The deploy builds before it uploads, and needs Node 22.12 or newer.
 
