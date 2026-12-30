@@ -164,13 +164,15 @@ export function closeFoe({ attacker, order, map, rule = "5" }) {
  * and why the roll has disadvantage. A hidden hero is left out unless the DM
  * asks for them. Rows the viewer cannot see should not be passed in.
  */
-export function targetOptions({ attacker, attack, order, map, rule = "5", hiddenHeroes = false }) {
+export function targetOptions({ attacker, attack, order, map, rule = "5", hiddenHeroes = false, at = null }) {
   const from = tokenOf(map, attacker);
   const near = closeFoe({ attacker, order, map, rule });
   const list = order.combatants
     .filter((person) => person.id !== attacker?.id && (!person.hidden || !person.seat || hiddenHeroes))
     .map((person) => {
-      const token = tokenOf(map, person);
+      const found = tokenOf(map, person);
+      // `at` puts one creature back where it stood, as for an opportunity attack on someone leaving reach.
+      const token = found && at?.id === person.id ? { ...found, x: at.x, y: at.y, elevation: at.elevation || 0 } : found;
       const feet = from && token ? distanceFeet(from, token, rule) : null;
       const band = attackBand(attack, feet);
       const why = [];

@@ -11,6 +11,11 @@ function rollDie(sides, rng) {
   return 1 + Math.floor(rng() * sides);
 }
 
+/** A stand-in for Math.random that always lands on `face`, for a roll made with physical dice and typed in. */
+export function typedFace(face, sides = 20) {
+  return () => (face - 0.5) / sides;
+}
+
 export function roll({
   count = 1,
   sides = 20,

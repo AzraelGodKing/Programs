@@ -4,7 +4,9 @@ import { TableError, TableRoom } from "../worker/room.js";
 import { memoryStorage } from "../worker/memory-storage.js";
 import { advanceTurn, cleanOrder, playerOrder } from "../src/order.js";
 import { attackHits, cleanPrompt, cleanPrompts, legendaryCost, legendaryOptions, shieldOptions } from "../src/prompts.js";
-import { fromLibrary } from "../src/monsters.js";
+import { fromLibrary, monsterRows, SRD_MONSTERS } from "../src/monsters.js";
+import { targetOptions } from "../src/distance.js";
+import { roll, typedFace } from "../src/dice.js";
 
 const refused = (message) => (error) => error instanceof TableError && error.message === message;
 const SHIELD_SHEET = { character: { name: "Mira", extras: { spellbook: [{ name: "Shield", level: 1 }], slots: [{ max: 2, used: 0 }, { max: 1, used: 1 }] } } };
@@ -269,4 +271,31 @@ test("Shield ends at the start of the caster's next turn, when the reaction come
     assert.equal(view.combat.shield[ids.Mira], true, "still up before Mira's turn");
   }
   assert.fail("Mira's turn never came round");
+});
+
+test("an opportunity attack prompt remembers where the mover stood, and the picker measures from there", async () => {
+  const { table, dm, ann, tokens } = await arena();
+  await table.map(ann.token, { op: "token-move", id: tokens.Mira, x: 12, y: 5 });
+  const [ask] = await pending(table, dm);
+  assert.deepEqual(ask.from, { x: 6, y: 5, elevation: 0 });
+  const view = await table.view(dm);
+  const ogre = view.order.combatants.find((person) => person.id === "ogre");
+  const options = targetOptions({ attacker: ogre, attack: ogre.attacks[0], order: view.order, map: view.map, at: { id: ask.target, ...ask.from } });
+  const mira = options.find((option) => option.id === ask.target);
+  assert.deepEqual([mira.feet, mira.band], [5, "reach"]);
+  const now = targetOptions({ attacker: ogre, attack: ogre.attacks[0], order: view.order, map: view.map }).find((option) => option.id === ask.target);
+  assert.equal(now.band, "out");
+});
+
+test("the SRD adult red dragon's legendary prompt lists its real options and costs", () => {
+  const dragon = SRD_MONSTERS.find((item) => item.name === "Adult red dragon");
+  const [row] = monsterRows(dragon, { rollD20: () => 10 });
+  const clean = cleanOrder({ combatants: [row] }).combatants[0];
+  assert.deepEqual(legendaryOptions(clean).map((option) => [option.label, option.cost || 1]), [["Detect", 1], ["Tail Attack", 1], ["Wing Attack (Costs 2 Actions)", 2]]);
+});
+
+test("a typed d20 is the die that counts", () => {
+  const result = roll({ count: 1, sides: 20, modifier: 5, rng: typedFace(13) });
+  assert.equal(result.total, 18);
+  for (let face = 1; face <= 20; face += 1) assert.equal(roll({ sides: 20, rng: typedFace(face) }).total, face);
 });

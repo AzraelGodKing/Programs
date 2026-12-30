@@ -130,9 +130,10 @@ function movementLine(person) {
 /** The target picker for one attack: distance, reach or range, disadvantage, and dice you can type. */
 function aimPanel(person, attack) {
   const room = hooks.room();
-  const options = targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: showHiddenHeroes });
+  const options = targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: showHiddenHeroes, at: aimDraft.at });
   return h("form", { class: "combat-aim", "data-combat-aim": person.id }, [
     h("p", { class: "hint" }, `${attack.name}${reachRangeText(attack) ? `, ${reachRangeText(attack)}` : ""}. Leave the dice empty to roll here, or type what you rolled.`),
+    aimDraft.at ? h("p", { class: "hint" }, "Opportunity attack: measured from where the target stood before it left reach.") : "",
     h("label", {}, ["Target", h("select", { name: "target" }, [
       h("option", { value: "" }, "No target"),
       ...options.map((option) => h("option", { value: option.id, selected: aimDraft.target === option.id ? "selected" : null }, targetText(option))),
@@ -315,7 +316,7 @@ function strike(form) {
   if (!person || !attack) return;
   const room = hooks.room();
   const targetId = form.elements.target.value;
-  const option = targetId ? targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true }).find((item) => item.id === targetId) : null;
+  const option = targetId ? targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true, at: aimDraft.at }).find((item) => item.id === targetId) : null;
   const die = Number(form.elements.die.value);
   const damage = form.elements.damage.value.trim() === "" ? null : Number(form.elements.damage.value);
   const chosen = form.elements.mode.value;
@@ -641,7 +642,7 @@ async function answerPrompt(prompt, option, op = "answer") {
     const chosen = Number(String(result.prompt.answer).replace("attack-", ""));
     if (person?.attacks?.[chosen]) {
       aiming = { id: person.id, index: chosen };
-      aimDraft = target ? { target: target.id } : {};
+      aimDraft = target ? { target: target.id, at: result.prompt.from ? { id: target.id, ...result.prompt.from } : null } : {};
       hooks.refresh?.();
     }
   }

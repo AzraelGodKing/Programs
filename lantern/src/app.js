@@ -41,7 +41,7 @@ import {
   suggestedHp,
   characterSpeed,
 } from "./character.js";
-import { facesLabel, formula, roll, STANDARD_SIDES } from "./dice.js";
+import { facesLabel, formula, roll, STANDARD_SIDES, typedFace } from "./dice.js";
 import { D100_BASE, D100_MAX, ROLL_MODES, ROLL_MODE_IDS, checkD100, cleanRollSettings, findRollMode, rollLine } from "./abilityroll.js";
 import {
   coinCounts,
@@ -3590,7 +3590,7 @@ function performRoll(setup) {
     mode = mode === "disadvantage" ? "normal" : "advantage";
     consumeHelp();
   }
-  const result = roll({ count: setup.count, sides, modifier: setup.modifier, mode });
+  const result = roll({ count: setup.count, sides, modifier: setup.modifier, mode, ...(setup.rng ? { rng: setup.rng } : {}) });
   const purpose = String(setup.purpose || "").trim().slice(0, 60);
   const target = String(setup.target || "").trim().slice(0, 80);
   const secret = setup.secret === true;
@@ -3709,7 +3709,20 @@ function runMacro(id) {
     } else if (note) note.textContent = "";
     // The map proposes disadvantage; a roll you already set to advantage or disadvantage stays yours.
     if (aim?.disadvantage.length && mode === "normal") mode = "disadvantage";
-    const result = performRoll({ ...hit, mode, purpose: `${macro.label} attack${mode !== state.dice.mode ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : ""}`.slice(0, 60), target: currentTarget(), secret: secretChecked() });
+    // A d20 rolled at the table and typed in is the kept die: no second die, the bonus still adds.
+    const typedField = document.getElementById("roll-typed");
+    const typed = Number(typedField?.value);
+    const physical = hit.sides === 20 && hit.count === 1 && Number.isInteger(typed) && typed >= 1 && typed <= 20;
+    if (typedField) typedField.value = "";
+    const why = mode !== state.dice.mode ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : "";
+    const result = performRoll({
+      ...hit,
+      mode: physical ? "normal" : mode,
+      ...(physical ? { rng: typedFace(typed), help: false } : {}),
+      purpose: `${macro.label} attack${physical ? " (typed d20)" : why}`.slice(0, 60),
+      target: currentTarget(),
+      secret: secretChecked(),
+    });
     if (macro.damage) {
       pendingDamage = { macro, crit: result.tag === "natural-20" };
       paintAfterRoll();
@@ -3758,6 +3771,22 @@ function paintTargets2() {
     return h("option", { value: name }, feet == null ? name : `${name} · ${feet} ft`);
   }));
   if (names.includes(current)) select.value = current;
+}
+
+/** Picking a target shows how each saved attack reaches it, before anything is rolled. */
+function paintTargetReach() {
+  const note = document.getElementById("target-range");
+  if (!note) return;
+  const attacks = extras().macros.filter((macro) => parseFormula(macro.hit));
+  const lines = attacks.map((macro) => {
+    const aim = aimFor(macro);
+    if (!aim || aim.band === "unknown") return "";
+    const extra = aim.disadvantage.length ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : "";
+    return `${macro.label}: ${BAND_TEXT[aim.band]}${extra}`;
+  }).filter(Boolean);
+  const aim = attacks.length ? aimFor(attacks[0]) : null;
+  const head = aim?.feet != null ? `${aim.name} is ${aim.feet} ft away.` : "";
+  note.textContent = [head, lines.join("; ")].filter(Boolean).join(" ");
 }
 
 /** For an attack at the chosen target: how far, in range or not, and any disadvantage the map sees. */
@@ -5255,6 +5284,7 @@ function boot() {
   applyLoaded();
   paintGate();
   if (state.combat.activeId !== before || (loadSeat().name && loadSeat().room)) persist();
+  document.getElementById("roll-target")?.addEventListener("change", paintTargetReach);
   document.getElementById("import-character")?.addEventListener("change", (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";

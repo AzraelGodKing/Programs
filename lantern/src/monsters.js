@@ -58,7 +58,18 @@ export const SRD_MONSTERS = [
   M("Troll", "5", 15, 84, [4, 1, 5, -2, -1, -2], [["Claw", 7, "2d6+4", "5"], ["Bite", 7, "1d6+4", "5"]], { size: "Large" }),
   M("Hill giant", "5", 13, 105, [5, -1, 4, -3, -1, -2], [["Greatclub", 8, "3d8+5", "10"], ["Rock", 8, "3d10+5", "60/240"]], { speed: 40, size: "Huge" }),
   M("Young red dragon", "10", 18, 178, [6, 0, 5, 2, 0, 4], [["Bite", 10, "2d10+6", "10"], ["Claw", 10, "2d6+6", "5"]], { legendary: 0, speed: 40, size: "Large" }),
-  M("Adult red dragon", "17", 19, 256, [8, 0, 7, 3, 1, 5], [["Bite", 14, "2d10+8", "10"], ["Claw", 14, "2d6+8", "5"], ["Tail", 14, "2d8+8", "15"]], { legendary: 3, lair: true, speed: 40, size: "Huge" }),
+  M("Adult red dragon", "17", 19, 256, [8, 0, 7, 3, 1, 5], [["Bite", 14, "2d10+8", "10"], ["Claw", 14, "2d6+8", "5"], ["Tail", 14, "2d8+8", "15"]], {
+    legendary: 3,
+    lair: true,
+    speed: 40,
+    size: "Huge",
+    // Its legendary actions from the 2014 SRD, so the DM's prompt lists them with their costs.
+    legendText: [
+      { name: "Detect", text: "Makes a Wisdom (Perception) check.", cost: 1 },
+      { name: "Tail Attack", text: "Makes a tail attack.", cost: 1 },
+      { name: "Wing Attack (Costs 2 Actions)", text: "Beats its wings: creatures within 10 ft make a DC 22 Dex save or take 2d6+8 bludgeoning and are knocked prone; it then flies up to half its speed.", cost: 2 },
+    ],
+  }),
 ];
 
 const MOD = (score) => Math.floor((Number(score) - 10) / 2);

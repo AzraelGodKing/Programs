@@ -73,6 +73,10 @@ export function cleanPrompt(raw) {
     status: STATUSES.includes(raw.status) ? raw.status : "pending",
   };
   if (typeof raw.target === "string" && ROW.test(raw.target)) prompt.target = raw.target;
+  // Where the mover stood before it left reach, so the attack is measured from there.
+  if (raw.from && typeof raw.from === "object") {
+    prompt.from = { x: int(raw.from.x, 0, 0, 99), y: int(raw.from.y, 0, 0, 99), elevation: int(raw.from.elevation, 0, -500, 5000) };
+  }
   const held = cleanHeld(raw.held);
   if (held) prompt.held = held;
   const answer = text(raw.answer, 20);
@@ -157,13 +161,14 @@ export function opportunityReactors({ order, map, moverId, from, to, used = () =
   return out;
 }
 
-export function opportunityPrompt({ id, reactor, options, mover, now, settings }) {
+export function opportunityPrompt({ id, reactor, options, mover, from, now, settings }) {
   return cleanPrompt({
     id,
     kind: "opportunity",
     to: reactor.seat || DM_NAME,
     row: reactor.id,
     target: mover.id,
+    from,
     trigger: `${mover.name} is leaving ${reactor.seat ? "your" : `${reactor.name}'s`} reach. Take an opportunity attack?`,
     options: options.slice(0, 6).map((option, index) => ({ id: `attack-${option.index ?? index}`, label: option.hit != null ? `${option.name} ${option.hit >= 0 ? "+" : ""}${option.hit}, ${option.damage}` : option.name })),
     created: now,
@@ -256,7 +261,7 @@ export function legendaryOptions(person) {
   return (person.legendText || [])
     .filter((entry) => entry.cost <= left)
     .slice(0, 6)
-    .map((entry, index) => ({ id: `legend-${index}`, label: `${entry.name}${entry.cost > 1 ? ` (costs ${entry.cost})` : ""}`, cost: entry.cost }));
+    .map((entry, index) => ({ id: `legend-${index}`, label: `${entry.name}${entry.cost > 1 && !/costs?\s+\d/i.test(entry.name) ? ` (costs ${entry.cost})` : ""}`, cost: entry.cost }));
 }
 
 /** At the end of another creature's turn, every creature with legendary actions left gets asked, unless it cannot act. */

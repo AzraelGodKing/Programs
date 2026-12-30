@@ -161,6 +161,10 @@ import { playerPalette } from "../lib/palette.js";
           <select id="roll-target" aria-label="Who this roll is aimed at"></select>
         </label>
         <p id="target-range" class="hint" aria-live="polite"></p>
+        <label id="typed-field">Rolled a real d20?
+          <input id="roll-typed" type="number" min="1" max="20" inputmode="numeric" placeholder="Type it here" aria-describedby="typed-hint">
+        </label>
+        <p id="typed-hint" class="hint">For a saved attack: type the d20 you kept and Lantern adds your bonus. Leave it empty to roll here.</p>
         <label class="check-line"><input type="checkbox" id="roll-secret"> Secret: only you and the DM see it</label>
       </div>
       <div class="tray-row">

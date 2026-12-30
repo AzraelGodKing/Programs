@@ -563,7 +563,7 @@ export class TableRoom {
         });
         const mover = order.combatants.find((person) => person.id === piece.combatantId);
         for (const { person, options } of reactors) {
-          const prompt = opportunityPrompt({ id: hexId(), reactor: person, options, mover, now, settings: combat.settings });
+          const prompt = opportunityPrompt({ id: hexId(), reactor: person, options, mover, from: before, now, settings: combat.settings });
           if (prompt) combat.prompts.push(prompt);
         }
         combat.prompts = trimPrompts(combat.prompts);
