@@ -1,6 +1,8 @@
 // The battle map as plain data: a grid, a fog layer, and tokens. The room
 // rules and every screen use this module, so the map means the same everywhere.
 
+import { cleanArea } from "./areas.js";
+
 const MAP_SIDE = 40;
 export const TOKEN_CAP = 60;
 export const TOKEN_KINDS = ["pc", "foe", "ally", "thing"];
@@ -68,6 +70,8 @@ export function cleanMap(raw) {
     image: int(base.image, 0, 0, Number.MAX_SAFE_INTEGER),
     // How diagonals count: "5" for every diagonal 5 feet, "5105" for the optional 5/10/5 rule.
     diagonals: base.diagonals === "5105" ? "5105" : "5",
+    // A spell area the DM placed, or null. Old maps have none.
+    area: cleanArea(base.area, cols, rows),
   };
 }
 

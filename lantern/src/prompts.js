@@ -72,7 +72,10 @@ function cleanHeld(raw) {
   const total = int(raw.total, null, -20, 99);
   const damage = int(raw.damage, null, 0, 9999);
   if (total == null || damage == null) return null;
-  return { attacker: text(raw.attacker, 80), attack: text(raw.attack, 40), total, natural: int(raw.natural, 0, 0, 20), damage };
+  const held = { attacker: text(raw.attacker, 80), attack: text(raw.attack, 40), total, natural: int(raw.natural, 0, 0, 20), damage };
+  const cover = coverBonus(raw.cover);
+  if (cover) held.cover = cover;
+  return held;
 }
 
 export function cleanPrompt(raw) {
@@ -215,16 +218,22 @@ export function shieldOptions(character) {
     .map((slot) => ({ id: `slot-${slot.level}`, label: `Yes, with a ${ORDINAL[slot.level]}-level slot (${slot.left} left)`, level: slot.level }));
 }
 
-export function shieldPrompt({ id, target, attacker, attack, total, natural, damage, options, now, settings }) {
+/** Cover the DM chose for one attack: half is +2 AC, three-quarters +5. Anything else is none. */
+export function coverBonus(value) {
+  return value === 2 || value === 5 ? value : 0;
+}
+
+export function shieldPrompt({ id, target, attacker, attack, total, natural, damage, cover = 0, options, now, settings }) {
+  const ac = target.ac + coverBonus(cover);
   return cleanPrompt({
     id,
     kind: "shield",
     to: target.seat,
     row: target.id,
     target: target.id,
-    trigger: `${attacker.name}'s ${attack} hits you: ${total} against AC ${target.ac}, ${damage} damage. Cast Shield for +5 AC?`,
+    trigger: `${attacker.name}'s ${attack} hits you: ${total} against AC ${ac}${cover ? " with cover" : ""}, ${damage} damage. Cast Shield for +5 AC?`,
     options,
-    held: { attacker: attacker.id, attack, total, natural, damage },
+    held: { attacker: attacker.id, attack, total, natural, damage, cover },
     created: now,
     expiresAt: expiry(settings, now),
   });
@@ -245,7 +254,7 @@ export function landHeld(order, prompt, bonus = 0) {
   const target = order.combatants.find((person) => person.id === prompt.target);
   const held = prompt.held;
   if (!held || !target) return "";
-  const ac = (target.ac ?? 0) + bonus;
+  const ac = (target.ac ?? 0) + bonus + coverBonus(held.cover);
   if (!attackHits(held.total, held.natural, ac)) return `${held.attack} misses ${target.name}: ${held.total} against AC ${ac}.`;
   target.hp = Math.max(0, target.hp - held.damage);
   const concentration = (target.marks || []).includes("concentrating") ? ` Concentration: Constitution save DC ${Math.max(10, Math.floor(held.damage / 2))}.` : "";

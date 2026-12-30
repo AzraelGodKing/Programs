@@ -2,6 +2,7 @@
 // and the spectator page, so all three draw the same grid, fog, and tokens.
 
 import { cellAt, cellIndex, fogged, tokenLabel } from "./mapgrid.js";
+import { areaCells } from "./areas.js";
 
 const CELL = 28;
 
@@ -27,7 +28,7 @@ export function createMapView(mount, hooks = {}) {
   const cellFrom = (event) => (map ? cellAt(map, canvas.getBoundingClientRect(), event.clientX, event.clientY) : null);
 
   mount.addEventListener("pointerdown", (event) => {
-    if (!map || !state.dm || state.tool === "move" || event.button) return;
+    if (!map || !state.dm || state.tool === "move" || state.tool === "area" || event.button) return;
     const cell = cellFrom(event);
     if (!cell) return;
     painting = true;
@@ -48,11 +49,13 @@ export function createMapView(mount, hooks = {}) {
   mount.addEventListener("pointerup", stop);
   mount.addEventListener("pointercancel", stop);
   mount.addEventListener("click", (event) => {
-    if (!map || (state.dm && state.tool !== "move")) return;
+    if (!map || (state.dm && state.tool !== "move" && state.tool !== "area")) return;
     const piece = event.target.closest("[data-token]");
     if (piece) {
       const token = map.tokens.find((item) => item.id === piece.dataset.token);
-      if (token) hooks.onToken?.(token);
+      // Placing an area, a token is just the square it stands on.
+      if (token && state.tool === "area") hooks.onCell?.({ x: token.x, y: token.y });
+      else if (token) hooks.onToken?.(token);
       return;
     }
     const cell = cellFrom(event);
@@ -70,6 +73,14 @@ export function createMapView(mount, hooks = {}) {
       for (let x = 0; x < map.cols; x += 1) {
         if (fogged(map, x, y)) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
       }
+    }
+    // A spell area, for everyone who sees the map: the squares it covers, and where it starts.
+    if (map.area) {
+      ctx.fillStyle = "rgba(230, 110, 40, 0.38)";
+      for (const cell of areaCells(map.area, map.cols, map.rows)) ctx.fillRect((cell % map.cols) * CELL, Math.floor(cell / map.cols) * CELL, CELL, CELL);
+      ctx.strokeStyle = "rgba(255, 200, 120, 0.95)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(map.area.x * CELL + 2, map.area.y * CELL + 2, CELL - 4, CELL - 4);
     }
     ctx.strokeStyle = "rgba(244, 231, 210, 0.22)";
     ctx.lineWidth = 1;

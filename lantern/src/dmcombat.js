@@ -10,7 +10,9 @@ import { MARKS } from "./marks.js";
 import { advanceTurn, cleanOrder } from "./order.js";
 import { fromLibrary, monsterRows, SRD_MONSTERS } from "./monsters.js";
 import { normalize } from "./store.js";
-import { postCombat } from "./table.js";
+import { postCombat, postMap } from "./table.js";
+import { pushStep, takeStep, undoPlan } from "./undo.js";
+import { attackHits } from "./prompts.js";
 import { DM_NAME } from "./names.js";
 import { resistanceLeft, useText } from "./resources.js";
 import { paintPrompt } from "./promptview.js";
@@ -25,6 +27,9 @@ let aimDraft = {};
 let showHiddenHeroes = false;
 let hooks = null;
 let log = [];
+let undoStack = [];
+// Shield prompts a Multiattack waits on, by prompt id: each resolves once the hero answers or time runs out.
+const waitingOn = new Map();
 
 const d20 = () => roll({ count: 1, sides: 20 }).kept[0];
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
@@ -127,25 +132,31 @@ function movementLine(person) {
   ]);
 }
 
-/** The target picker for one attack: distance, reach or range, disadvantage, and dice you can type. */
-function aimPanel(person, attack) {
+/** The target picker for one attack, or a whole Multiattack: distance, reach or range, advantage, cover, and dice you can type. */
+function aimPanel(person, attack, routine = null) {
   const room = hooks.room();
   const options = targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: showHiddenHeroes, at: aimDraft.at });
+  const intro = routine
+    ? `Multiattack: ${routine.map((index) => person.attacks[index].name).join(", ")}, in turn at one target. A hero's Shield answer is waited for before the next swing. Leave the dice empty to roll here.`
+    : `${attack.name}${reachRangeText(attack) ? `, ${reachRangeText(attack)}` : ""}. Leave the dice empty to roll here, or type what you rolled.`;
   return h("form", { class: "combat-aim", "data-combat-aim": person.id }, [
-    h("p", { class: "hint" }, `${attack.name}${reachRangeText(attack) ? `, ${reachRangeText(attack)}` : ""}. Leave the dice empty to roll here, or type what you rolled.`),
+    h("p", { class: "hint" }, intro),
     aimDraft.at ? h("p", { class: "hint" }, "Opportunity attack: measured from where the target stood before it left reach.") : "",
     h("label", {}, ["Target", h("select", { name: "target" }, [
       h("option", { value: "" }, "No target"),
       ...options.map((option) => h("option", { value: option.id, selected: aimDraft.target === option.id ? "selected" : null }, targetText(option))),
     ])]),
     h("label", { class: "check" }, [h("input", { type: "checkbox", name: "hiddenHeroes", checked: showHiddenHeroes ? "checked" : null }), "Include hidden heroes"]),
-    h("label", {}, ["d20", h("input", { type: "number", name: "die", min: "1", max: "20", inputmode: "numeric", placeholder: "roll", value: aimDraft.die || null })]),
-    h("label", {}, ["Damage", h("input", { type: "number", name: "damage", min: "0", max: "999", inputmode: "numeric", placeholder: "roll", value: aimDraft.damage || null })]),
+    routine ? null : h("label", {}, ["d20", h("input", { type: "number", name: "die", min: "1", max: "20", inputmode: "numeric", placeholder: "roll", value: aimDraft.die || null })]),
+    routine ? null : h("label", {}, ["Damage", h("input", { type: "number", name: "damage", min: "0", max: "999", inputmode: "numeric", placeholder: "roll", value: aimDraft.damage || null })]),
+    h("label", {}, ["Cover", h("select", { name: "cover" }, [
+      ["0", "None"], ["2", "Half, +2 AC"], ["5", "Three-quarters, +5 AC"], ["total", "Total, can't be targeted"],
+    ].map(([value, label]) => h("option", { value, selected: (aimDraft.cover || "0") === value ? "selected" : null }, label)))]),
     h("label", {}, ["Roll with", h("select", { name: "mode" }, [
-      ["auto", "What the map says"], ["normal", "Normal"], ["advantage", "Advantage"], ["disadvantage", "Disadvantage"],
+      ["auto", "What the map and conditions say"], ["normal", "Normal"], ["advantage", "Advantage"], ["disadvantage", "Disadvantage"],
     ].map(([value, label]) => h("option", { value, selected: (aimDraft.mode || "auto") === value ? "selected" : null }, label)))]),
     h("div", { class: "turn-actions" }, [
-      h("button", { type: "submit", class: "btn primary" }, "Attack"),
+      h("button", { type: "submit", class: "btn primary" }, routine ? "Run Multiattack" : "Attack"),
       h("button", { type: "button", class: "text-btn", "data-combat-aim-cancel": "1" }, "Cancel"),
     ]),
   ]);
@@ -173,9 +184,18 @@ export function combatRowBits(person) {
       "data-combat-attack": person.id,
       "data-index": String(index),
       "aria-expanded": aiming?.id === person.id && aiming.index === index ? "true" : "false",
-    }, `${attack.name} ${signed(attack.hit)} · ${attack.damage}${reachRangeText(attack) ? ` · ${reachRangeText(attack)}` : ""}`))));
-    const chosen = aiming?.id === person.id ? person.attacks[aiming.index] : null;
-    if (chosen) bits.push(aimPanel(person, chosen));
+    }, `${attack.name} ${signed(attack.hit)} · ${attack.damage}${reachRangeText(attack) ? ` · ${reachRangeText(attack)}` : ""}`)).concat(person.multiattack?.length ? [h("button", {
+      type: "button",
+      class: "btn",
+      "data-combat-attack": person.id,
+      "data-index": "multi",
+      "aria-expanded": aiming?.id === person.id && aiming.index === "multi" ? "true" : "false",
+    }, `Multiattack · ${person.multiattack.map((index) => person.attacks[index]?.name).join(", ")}`)] : [])));
+    if (aiming?.id === person.id && aiming.index === "multi" && person.multiattack?.length) bits.push(aimPanel(person, person.attacks[person.multiattack[0]], person.multiattack));
+    else {
+      const chosen = aiming?.id === person.id ? person.attacks[aiming.index] : null;
+      if (chosen) bits.push(aimPanel(person, chosen));
+    }
   }
   const move = movementLine(person);
   if (move) bits.push(move);
@@ -263,16 +283,71 @@ async function fight(body) {
   }
 }
 
+// --- Undo ---------------------------------------------------------------------
+
+/** Notes how the fight stands before one of the DM's steps, so Undo can put it back. */
+export function remember(label) {
+  if (!hooks) return;
+  const room = hooks.room();
+  undoStack = pushStep(undoStack, takeStep({ label, order: hooks.getOrder(), combat: room?.combat, map: room?.map }));
+  paintUndo();
+}
+
+function paintUndo() {
+  const last = undoStack[undoStack.length - 1];
+  for (const button of document.querySelectorAll("[data-combat-undo]")) {
+    button.disabled = !last;
+    button.textContent = last ? `Undo: ${last.label}` : "Nothing to undo";
+  }
+}
+
+/** Puts the fight back as it stood before the last step: the order, reactions, movement, tokens, and any prompt it raised. */
+async function undoLast() {
+  const step = undoStack.pop();
+  paintUndo();
+  if (!step) return;
+  const room = hooks.room();
+  const plan = undoPlan(step, { combat: room?.combat, map: room?.map });
+  try {
+    for (const id of plan.skip) await postCombat(hooks.code(), { op: "skip", id }, hooks.token());
+    for (const token of plan.tokens) {
+      await postMap(hooks.code(), { op: "token-move", id: token.id, x: token.x, y: token.y, kind: "teleport" }, hooks.token());
+      const now = (room?.map?.tokens || []).find((item) => item.id === token.id);
+      if ((now?.elevation || 0) !== token.elevation) await postMap(hooks.code(), { op: "token-edit", id: token.id, elevation: token.elevation }, hooks.token());
+    }
+  } catch (error) {
+    hooks.status(error.message);
+  }
+  hooks.setOrder(cleanOrder(plan.order));
+  await hooks.save();
+  // The order is saved first, so a reaction or a move count lands on rows that exist again.
+  for (const item of plan.reactions) await fight({ op: "reaction-set", id: item.id, used: item.used });
+  for (const item of plan.moved) await fight({ op: "move-set", id: item.id, feet: item.feet });
+  noteRoll(`Undid: ${step.label}.`, "note");
+  hooks.refresh?.();
+}
+
+/** Ticks Pick on these rows, for Damage several rows: a spell area on the map sends who is inside. */
+export function pickRows(ids) {
+  picked.clear();
+  for (const id of ids) if (find(id)) picked.add(id);
+  const count = document.getElementById("dm-area-count");
+  if (count) count.textContent = picked.size ? `${picked.size} picked` : "No rows picked";
+  hooks?.refresh?.();
+}
+
 // --- Actions ------------------------------------------------------------------
 
 /**
  * Rolls, or takes the DM's own dice, for one attack. With a target it says
  * how far, whether it is in range, and whether it hits that target's AC.
  */
-function rollAttack(person, attack, { target = null, option = null, typedDie = null, typedDamage = null, mode = "normal" } = {}) {
+function rollAttack(person, attack, { target = null, option = null, typedDie = null, typedDamage = null, mode = "normal", cover = 0 } = {}) {
   const rolled = typedDie != null ? [typedDie] : mode === "normal" ? [d20()] : [d20(), d20()];
   const die = rolled.length === 1 ? rolled[0] : mode === "advantage" ? Math.max(...rolled) : Math.min(...rolled);
   const hitTotal = die + attack.hit;
+  // A paralyzed or unconscious target within 5 ft takes a critical hit from any hit.
+  const crit = die === 20 || (option?.autoCrit && target?.ac != null && attackHits(hitTotal, die, target.ac + cover));
   const formula = parseFormula(attack.damage);
   let damageLine = attack.damage;
   let damage = null;
@@ -280,16 +355,17 @@ function rollAttack(person, attack, { target = null, option = null, typedDie = n
     damage = typedDamage;
     damageLine = `${typedDamage} damage`;
   } else if (formula) {
-    const dice = die === 20 ? critDamage(formula) : formula;
+    const dice = crit ? critDamage(formula) : formula;
     const result = roll(dice);
     damage = result.total;
-    damageLine = `${result.total} damage (${formulaText(dice)}${die === 20 ? ", crit" : ""})`;
+    damageLine = `${result.total} damage (${formulaText(dice)}${crit ? ", crit" : ""})`;
   }
   const tag = die === 20 ? " Natural 20." : die === 1 ? " Natural 1." : "";
   const dice = rolled.length > 1 ? `${rolled.join(" and ")}, ${mode}` : `${die}`;
-  const aim = target ? ` vs ${target.name}${option?.feet != null ? ` (${option.feet} ft${BAND_TEXT[option.band] ? `, ${BAND_TEXT[option.band]}` : ""})` : ""}` : "";
+  const notes = [option?.feet != null ? `${option.feet} ft` : "", BAND_TEXT[option?.band] || "", cover ? `${cover === 2 ? "half" : "three-quarters"} cover` : ""].filter(Boolean);
+  const aim = target ? ` vs ${target.name}${notes.length ? ` (${notes.join(", ")})` : ""}` : "";
   noteRoll(`${person.name}: ${attack.name}${aim} ${hitTotal} to hit (${dice}${signed(attack.hit)}), ${damageLine}.${tag}`);
-  return { die, total: hitTotal, damage };
+  return { die, total: hitTotal, damage, cover };
 }
 
 /**
@@ -298,16 +374,16 @@ function rollAttack(person, attack, { target = null, option = null, typedDie = n
  * for their answer; any other hit lands here, as the Hit button would.
  */
 async function resolveAttack(person, attack, target, rolled) {
-  if (!target) return;
+  if (!target) return null;
   if (target.ac == null) {
     noteRoll(`${target.name} has no AC on the order. Use Hit if it lands.`, "note");
-    return;
+    return null;
   }
-  const result = await fight({ op: "attack", attacker: person.id, target: target.id, attack: attack.name, total: rolled.total, natural: rolled.die, damage: rolled.damage ?? 0 });
-  if (!result) return;
+  const result = await fight({ op: "attack", attacker: person.id, target: target.id, attack: attack.name, total: rolled.total, natural: rolled.die, damage: rolled.damage ?? 0, cover: rolled.cover || 0 });
+  if (!result) return null;
   if (result.held) {
     noteRoll(`That hits AC ${result.ac}. ${target.name} can cast Shield: the damage waits for their answer.`, "note");
-    return;
+    return result.held;
   }
   if (!result.hits) {
     noteRoll(`Misses ${target.name}, AC ${result.ac}.`, "note");
@@ -315,19 +391,72 @@ async function resolveAttack(person, attack, target, rolled) {
   }
   noteRoll(`Hits ${target.name}, AC ${result.ac}.`, "note");
   if (rolled.damage) await hitRow(target.id, rolled.damage);
+  return null;
+}
+
+/** Resolves once a held Shield prompt is answered or times out, so the next swing sees the new AC. */
+function waitForPrompt(id) {
+  return new Promise((resolve) => {
+    const done = () => { waitingOn.delete(id); resolve(); };
+    waitingOn.set(id, done);
+    // Prompts expire on their own; this is only a backstop if the page stops hearing about it.
+    setTimeout(() => { if (waitingOn.get(id) === done) done(); }, 5 * 60 * 1000);
+  });
+}
+
+/** One target for a creature's whole Multiattack. Each swing measures its own reach, and a held Shield pauses the rest. */
+async function runMultiattack(person, targetId, { mode: chosen, cover }) {
+  const target = targetId ? find(targetId) : null;
+  noteRoll(`${person.name} uses Multiattack${target ? ` on ${target.name}` : ""}.`, "note");
+  for (const index of person.multiattack) {
+    const attack = person.attacks[index];
+    const current = find(person.id);
+    if (!attack || !current) break;
+    const aimed = target && find(target.id);
+    if (aimed && aimed.hp <= 0) {
+      noteRoll(`${aimed.name} is down. The rest of the Multiattack waits for you.`, "note");
+      break;
+    }
+    const room = hooks.room();
+    const option = aimed ? targetOptions({ attacker: current, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true }).find((item) => item.id === aimed.id) : null;
+    if (option?.band === "out") noteRoll(`${aimed.name} looks out of range for ${attack.name}. Rolled anyway: you decide.`, "note");
+    const mode = chosen === "auto" ? (option?.mode || "normal") : chosen;
+    const rolled = rollAttack(current, attack, { target: aimed, option, mode, cover });
+    const held = await resolveAttack(current, attack, aimed, rolled);
+    if (held) {
+      noteRoll(`Waiting for ${aimed.name}'s Shield answer before the next attack.`, "note");
+      await waitForPrompt(held);
+    }
+  }
 }
 
 function strike(form) {
   const person = find(form.dataset.combatAim);
-  const attack = person?.attacks?.[aiming?.index];
+  const routine = aiming?.index === "multi";
+  const attack = routine ? person?.attacks?.[person?.multiattack?.[0]] : person?.attacks?.[aiming?.index];
   if (!person || !attack) return;
   const room = hooks.room();
   const targetId = form.elements.target.value;
+  const coverValue = form.elements.cover.value;
+  if (targetId && coverValue === "total") {
+    noteRoll(`${find(targetId)?.name} has total cover: it can't be targeted directly.`, "note");
+    return;
+  }
+  const cover = Number(coverValue) || 0;
+  remember(routine ? `${person.name}'s Multiattack` : `${person.name}'s ${attack.name}`);
+  if (routine) {
+    const chosen = form.elements.mode.value;
+    aiming = null;
+    aimDraft = {};
+    hooks.refresh?.();
+    void runMultiattack(person, targetId, { mode: chosen, cover });
+    return;
+  }
   const option = targetId ? targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true, at: aimDraft.at }).find((item) => item.id === targetId) : null;
   const die = Number(form.elements.die.value);
   const damage = form.elements.damage.value.trim() === "" ? null : Number(form.elements.damage.value);
   const chosen = form.elements.mode.value;
-  const mode = chosen === "auto" ? (option?.disadvantage.length ? "disadvantage" : "normal") : chosen;
+  const mode = chosen === "auto" ? (option?.mode || "normal") : chosen;
   if (option?.band === "out") noteRoll(`${find(targetId)?.name} looks out of range for ${attack.name}. Rolled anyway: you decide.`, "note");
   const target = targetId ? find(targetId) : null;
   const rolled = rollAttack(person, attack, {
@@ -336,6 +465,7 @@ function strike(form) {
     typedDie: Number.isInteger(die) && die >= 1 && die <= 20 ? die : null,
     typedDamage: Number.isInteger(damage) && damage >= 0 ? damage : null,
     mode,
+    cover,
   });
   aiming = null;
   aimDraft = {};
@@ -380,6 +510,7 @@ async function creatureSave(button) {
   const dc = Number(row.querySelector("[data-save-dc]")?.value);
   const typed = Number(row.querySelector("[data-save-die]")?.value);
   const bonus = rowBonus(person, ability);
+  remember(`${person.name}'s save`);
   const die = Number.isInteger(typed) && typed >= 1 && typed <= 20 ? typed : d20();
   const total = die + bonus;
   const name = ABILITIES.find((item) => item.id === ability)?.short || ability;
@@ -411,6 +542,7 @@ async function areaDamage(form) {
     hooks.status("Tick Pick on the rows the effect hits.");
     return;
   }
+  remember(`Damage to ${ids.length} ${ids.length === 1 ? "row" : "rows"}`);
   const raw = form.elements.amount.value.trim();
   const formula = parseFormula(raw);
   const amount = /^\d+$/.test(raw) ? Number(raw) : formula ? roll(formula).total : NaN;
@@ -451,6 +583,7 @@ async function areaDamage(form) {
 
 /** Next and Back on the DM screen. Notes, like a lair action, land in the log. */
 export function stepTurn(direction) {
+  remember(direction > 0 ? "Next turn" : "Back a turn");
   const { order, notes } = advanceTurn(hooks.getOrder(), direction);
   loggedTurns.add(order.turnStartedAt);
   hooks.setOrder(order);
@@ -471,6 +604,7 @@ async function quickAdd(form) {
     hooks.status("The order holds 24.");
     return;
   }
+  remember(`Add ${monster.name}`);
   const rows = monsterRows(monster, {
     count,
     hidden: form.elements.hidden.checked,
@@ -505,6 +639,7 @@ async function onClick(event) {
     const person = find(hide.dataset.combatHide);
     if (!person) return;
     const hidden = !person.hidden;
+    remember(`${hidden ? "Hide" : "Reveal"} ${person.name}`);
     if (await fight({ op: "hide", id: person.id, hidden })) {
       noteRoll(`${person.name} is ${hidden ? "hidden" : "revealed"}, on the order and the map.`, "note");
     }
@@ -529,6 +664,7 @@ async function onClick(event) {
   }
   const reaction = target.closest("[data-combat-reaction]");
   if (reaction) {
+    remember(`${find(reaction.dataset.combatReaction)?.name || "A row"}'s reaction`);
     await fight({ op: "reaction-set", id: reaction.dataset.combatReaction, used: reaction.dataset.used !== "true" });
     return;
   }
@@ -540,6 +676,7 @@ async function onClick(event) {
       hooks.status("That row is already last in the round.");
       return;
     }
+    remember(`${find(delay.dataset.combatDelay)?.name} delays`);
     hooks.setOrder(after);
     noteRoll(`${find(delay.dataset.combatDelay)?.name} delays.`, "note");
     await hooks.save();
@@ -547,7 +684,7 @@ async function onClick(event) {
   }
   const attack = target.closest("[data-combat-attack]");
   if (attack) {
-    const index = Number(attack.dataset.index);
+    const index = attack.dataset.index === "multi" ? "multi" : Number(attack.dataset.index);
     aiming = aiming?.id === attack.dataset.combatAttack && aiming.index === index ? null : { id: attack.dataset.combatAttack, index };
     aimDraft = {};
     hooks.refresh?.();
@@ -561,6 +698,7 @@ async function onClick(event) {
   const damage = target.closest("[data-combat-damage]");
   if (damage) {
     const field = damage.parentElement.querySelector("[data-combat-amount]");
+    if (Number(field?.value) > 0) remember(`Hit on ${find(damage.dataset.combatDamage)?.name}`);
     await hitRow(damage.dataset.combatDamage, Number(field?.value));
     return;
   }
@@ -571,6 +709,7 @@ async function onClick(event) {
     const mark = box.querySelector("[data-combat-mark]")?.value;
     const rounds = Math.max(1, Math.min(100, Number(box.querySelector("[data-combat-rounds]")?.value) || 1));
     if (!person || !MARKS.includes(mark)) return;
+    remember(`${person.name} ${mark}`);
     if (!person.marks.includes(mark)) person.marks.push(mark);
     person.durations = { ...(person.durations || {}), [mark]: rounds };
     noteRoll(`${person.name} is ${mark} for ${rounds} ${rounds === 1 ? "round" : "rounds"}. It clears at the end of their turn.`, "note");
@@ -581,6 +720,7 @@ async function onClick(event) {
   if (pip) {
     const person = find(pip.dataset.combatLegendPip);
     if (!person?.legendary) return;
+    remember(`${person.name}'s legendary action`);
     const index = Number(pip.dataset.index);
     person.legendary.used = person.legendary.used === index + 1 ? index : index + 1;
     await hooks.save();
@@ -607,6 +747,7 @@ async function onChange(event) {
   }
   if (target.dataset.combatMoved) {
     const feet = Math.max(0, Math.min(999, Number(target.value) || 0));
+    remember(`${find(target.dataset.combatMoved)?.name}'s movement`);
     await fight({ op: "move-set", id: target.dataset.combatMoved, feet });
     return;
   }
@@ -614,6 +755,7 @@ async function onChange(event) {
     const person = find(target.dataset.combatUse);
     const use = person?.uses?.[Number(target.dataset.index)];
     if (!use) return;
+    remember(`${person.name}'s ${use.name}`);
     use.left = Math.max(0, Math.min(use.max, Math.floor(Number(target.value)) || 0));
     noteRoll(`${person.name}: ${useText(use)}.`, "note");
     await hooks.save();
@@ -660,7 +802,7 @@ export function bootCombat(next) {
   });
   module?.addEventListener("input", (event) => {
     const form = event.target.closest("[data-combat-aim]");
-    if (form && ["target", "die", "damage", "mode"].includes(event.target.name)) aimDraft[event.target.name] = event.target.value;
+    if (form && ["target", "die", "damage", "mode", "cover"].includes(event.target.name)) aimDraft[event.target.name] = event.target.value;
   });
   module?.addEventListener("submit", (event) => {
     const form = event.target.closest("[data-combat-aim]");
@@ -671,6 +813,9 @@ export function bootCombat(next) {
   document.getElementById("dm-area-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void areaDamage(event.target);
+  });
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-combat-undo]")) void undoLast();
   });
   // The dock outside the Order module answers legendary prompts too.
   document.getElementById("dm-legend-dock")?.addEventListener("click", (event) => { void onPromptClick(event); });
@@ -686,6 +831,7 @@ let promptsPrimed = "";
 
 /** Answers a prompt, the DM's own or a player's, and logs what the server says happened. */
 async function answerPrompt(prompt, option, op = "answer", { die = null } = {}) {
+  remember(`Answer: ${prompt.trigger}`.slice(0, 80));
   const result = await fight({ op, id: prompt.id, option });
   if (result?.prompt) logPrompt(result.prompt);
   const target = result?.prompt?.target && find(result.prompt.target);
@@ -698,7 +844,7 @@ async function answerPrompt(prompt, option, op = "answer", { die = null } = {}) 
       const at = result.prompt.from ? { id: target.id, ...result.prompt.from } : null;
       const room = hooks.room();
       const aim = targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true, at }).find((item) => item.id === target.id) || null;
-      const rolled = rollAttack(person, attack, { target, option: aim, typedDie: die, mode: aim?.disadvantage.length ? "disadvantage" : "normal" });
+      const rolled = rollAttack(person, attack, { target, option: aim, typedDie: die, mode: aim?.mode || "normal" });
       await resolveAttack(person, attack, target, rolled);
     }
   }
@@ -723,6 +869,11 @@ export function paintFight(room) {
     promptsPrimed = key;
   }
   for (const prompt of prompts) logPrompt(prompt);
+  for (const [id, done] of waitingOn) {
+    const prompt = prompts.find((item) => item.id === id);
+    if (!prompt || prompt.status !== "pending") done();
+  }
+  paintUndo();
   // A turn the server moved on, like a hero's End turn, brings its notes here.
   const turn = room?.order?.turnStartedAt;
   if (turn && !loggedTurns.has(turn)) {
@@ -779,6 +930,8 @@ async function onPromptClick(event) {
 /** Called when the table changes, so the roll log follows the table code. */
 export function combatTableChanged() {
   picked.clear();
+  undoStack = [];
+  paintUndo();
   loadLog();
   paintLog();
   paintMonsterList();

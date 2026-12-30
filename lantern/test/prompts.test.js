@@ -337,3 +337,26 @@ test("a typed damage total must be one the dice can make", () => {
   assert.equal(typedResult({ count: 2, sides: 6, modifier: 3 }, 16), null);
   assert.equal(typedResult({ count: 2, sides: 6, modifier: 3 }, "x"), null);
 });
+
+test("cover the DM picks raises the AC for that one attack, and a held Shield remembers it", async () => {
+  const { table, dm, ann, ids } = await arena();
+  const miss = await table.combat(dm, { op: "attack", attacker: "ogre", target: ids.Mira, attack: "Greatclub", total: 15, natural: 9, damage: 9, cover: 2 });
+  assert.deepEqual([miss.hits, miss.ac], [false, 16], "half cover: AC 14 + 2");
+  const odd = await table.combat(dm, { op: "attack", attacker: "ogre", target: ids.Mira, attack: "Greatclub", total: 15, natural: 9, damage: 9, cover: 3 });
+  assert.deepEqual([odd.hits, odd.ac], [true, 14], "anything but 2 or 5 is no cover");
+  await table.combat(ann.token, { op: "answer", id: (await pending(table, ann.token))[0].id, option: "no" });
+  const held = await table.combat(dm, { op: "attack", attacker: "ogre", target: ids.Mira, attack: "Greatclub", total: 20, natural: 14, damage: 9, cover: 5 });
+  assert.equal(held.ac, 19);
+  assert.ok(held.held);
+});
+
+test("the DM places a spell area everyone can see, and clears it", async () => {
+  const { table, dm, ann } = await arena();
+  await table.map(dm, { op: "show", on: true });
+  await table.map(dm, { op: "area", area: { shape: "cone", size: 15, x: 2, y: 2, tx: 6, ty: 2 } });
+  assert.deepEqual((await table.view(ann.token)).map.area, { shape: "cone", size: 15, x: 2, y: 2, tx: 6, ty: 2 });
+  await assert.rejects(() => table.map(ann.token, { op: "area", area: null }));
+  await assert.rejects(() => table.map(dm, { op: "area", area: { shape: "blob", x: 1, y: 1 } }), refused("That area does not fit the map."));
+  await table.map(dm, { op: "area", area: null });
+  assert.equal((await table.view(dm)).map.area, null);
+});

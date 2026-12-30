@@ -19,9 +19,10 @@ import {
 } from "./screen.js";
 import { BASE_LIST, COUNTER_CAP, counterFor, findOffer, formatCoin, parseCoin, stallById, STALLS } from "./gear.js";
 import { normalize } from "./store.js";
-import { DM_NAME, createRoom, describeSetup, fetchRoom, normalizeCode, postBoard, postOrder, postTalk, setShop } from "./table.js";
+import { DM_NAME, createRoom, describeSetup, fetchRoom, normalizeCode, postBoard, postMap, postOrder, postTalk, setShop } from "./table.js";
+import { practiceFight } from "./practice.js";
 import { bootLibrary } from "./dmlibrary.js";
-import { bootCombat, combatRowBits, combatTableChanged, paintFight, rowSpeed, stepTurn } from "./dmcombat.js";
+import { bootCombat, combatRowBits, combatTableChanged, paintFight, remember, rowSpeed, stepTurn } from "./dmcombat.js";
 import { asksTableChanged, bootAsks, paintAsks } from "./dmasks.js";
 import { glanceNodes, paintPacks } from "./dmparty.js";
 import { bootRewards, paintRewards, rewardsTableChanged } from "./dmrewards.js";
@@ -1232,6 +1233,22 @@ function boot() {
       status.textContent = error.message;
     }
   });
+  document.getElementById("practice-fight")?.addEventListener("click", async () => {
+    const status = document.getElementById("gate-status");
+    try {
+      // A table of its own, so a practice never touches a real one.
+      const room = await createRoom();
+      showTable(room.code, room.dmToken);
+      const { rows, tokens } = practiceFight(() => roll({ count: 1, sides: 20 }).kept[0]);
+      tableOrder = cleanOrder({ ...tableOrder, combatants: rows });
+      await saveOrder();
+      for (const token of tokens) await postMap(room.code, { op: "token-add", ...token }, room.dmToken);
+      await poll();
+      setStatus("Practice fight ready: open Order and Battle map. Next starts the round, and Undo takes back any step.");
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
   document.getElementById("watch-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const next = normalizeCode(document.getElementById("watch-code").value);
@@ -1413,6 +1430,7 @@ function boot() {
     if (hp) {
       const person = tableOrder.combatants.find((item) => item.id === hp.dataset.id);
       if (!person) return;
+      remember(`${person.name}'s hit points`);
       person.hp = Math.min(9999, Math.max(0, person.hp + Number(hp.dataset.orderHp)));
       if (person.hp > 0) person.death = blankDeath();
       void saveOrder();
@@ -1420,6 +1438,7 @@ function boot() {
     }
     const remove = event.target.closest("[data-order-remove]");
     if (remove) {
+      remember(`Remove ${tableOrder.combatants.find((item) => item.id === remove.dataset.orderRemove)?.name || "a row"}`);
       tableOrder.combatants = tableOrder.combatants.filter((item) => item.id !== remove.dataset.orderRemove);
       if (tableOrder.activeId === remove.dataset.orderRemove) tableOrder.activeId = null;
       void saveOrder();
@@ -1429,6 +1448,7 @@ function boot() {
     if (pip) {
       const person = tableOrder.combatants.find((item) => item.id === pip.dataset.id);
       if (!person) return;
+      remember(`${person.name}'s death save`);
       const death = cleanDeath(person.death);
       const index = Number(pip.dataset.index);
       const current = pip.dataset.orderPip === "failure" ? death.failure : death.success;
@@ -1444,6 +1464,7 @@ function boot() {
     if (target.dataset.orderExhaustion) {
       const person = tableOrder.combatants.find((item) => item.id === target.dataset.orderExhaustion);
       if (!person) return;
+      remember(`${person.name}'s exhaustion`);
       const value = Number(target.value);
       person.exhaustion = Number.isInteger(value) ? Math.min(6, Math.max(0, value)) : 0;
       void saveOrder();
@@ -1452,6 +1473,7 @@ function boot() {
     if (target.dataset.orderMark) {
       const person = tableOrder.combatants.find((item) => item.id === target.dataset.id);
       if (!person || !MARKS.includes(target.dataset.orderMark)) return;
+      remember(`${person.name} ${target.dataset.orderMark}`);
       person.marks = person.marks.filter((mark) => mark !== target.dataset.orderMark);
       if (target.checked) person.marks.push(target.dataset.orderMark);
       void saveOrder();

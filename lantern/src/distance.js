@@ -158,6 +158,39 @@ export function closeFoe({ attacker, order, map, rule = "5" }) {
   return null;
 }
 
+const marksOf = (person) => person?.marks || [];
+
+/**
+ * What conditions do to one attack roll, by the 2014 rules: reasons for
+ * advantage and for disadvantage, and whether a hit within 5 feet is a
+ * critical hit (a paralyzed or unconscious target). `feet` may be unknown.
+ */
+export function conditionEdges({ attacker, target, feet = null }) {
+  const advantage = [];
+  const disadvantage = [];
+  const own = marksOf(attacker);
+  const theirs = marksOf(target);
+  const close = feet != null && feet <= SQUARE;
+  if (own.includes("invisible") && !theirs.includes("blinded")) advantage.push(`${attacker.name} is invisible`);
+  for (const mark of ["blinded", "poisoned", "prone", "restrained"]) if (own.includes(mark)) disadvantage.push(`${attacker.name} is ${mark}`);
+  if (own.includes("frightened")) disadvantage.push(`${attacker.name} is frightened, if it sees the source`);
+  if (theirs.includes("invisible")) disadvantage.push(`${target.name} is invisible`);
+  for (const mark of ["blinded", "restrained", "paralyzed", "petrified", "stunned", "unconscious"]) if (theirs.includes(mark)) advantage.push(`${target.name} is ${mark}`);
+  if (theirs.includes("prone") && feet != null) {
+    if (close) advantage.push(`${target.name} is prone`);
+    else disadvantage.push(`${target.name} is prone and farther than 5 ft`);
+  }
+  const autoCrit = close && (theirs.includes("paralyzed") || theirs.includes("unconscious"));
+  return { advantage, disadvantage, autoCrit };
+}
+
+/** Advantage and disadvantage cancel out, however many of each. */
+export function rollModeFor(option) {
+  const up = option?.advantage?.length > 0;
+  const down = option?.disadvantage?.length > 0;
+  return up && !down ? "advantage" : down && !up ? "disadvantage" : "normal";
+}
+
 /**
  * Targets for an attack, nearest first when the map knows. Each says how far
  * it is and whether it is in reach, in range, at long range, or out of range,
@@ -178,7 +211,9 @@ export function targetOptions({ attacker, attack, order, map, rule = "5", hidden
       const why = [];
       if (band === "long") why.push("long range");
       if ((band === "near" || band === "long") && near) why.push(`${near.name} is within 5 ft`);
-      return { id: person.id, name: person.name, feet, band, disadvantage: why };
+      const edges = conditionEdges({ attacker, target: person, feet });
+      const option = { id: person.id, name: person.name, feet, band, disadvantage: [...why, ...edges.disadvantage], advantage: edges.advantage, autoCrit: edges.autoCrit };
+      return { ...option, mode: rollModeFor(option) };
     });
   return list.sort((a, b) => (a.feet ?? Infinity) - (b.feet ?? Infinity));
 }
@@ -190,5 +225,8 @@ export function targetText(option) {
   if (BAND_TEXT[option.band]) parts.push(BAND_TEXT[option.band]);
   if (option.disadvantage.length && option.band !== "long") parts.push(`disadvantage: ${option.disadvantage.join(", ")}`);
   else if (option.disadvantage.length > 1) parts.push(option.disadvantage.slice(1).join(", "));
+  if (option.advantage?.length) parts.push(`advantage: ${option.advantage.join(", ")}`);
+  if (option.advantage?.length && option.disadvantage.length) parts.push("they cancel, roll normally");
+  if (option.autoCrit) parts.push("a hit is a critical hit");
   return parts.length ? `${option.name} · ${parts.join(", ")}` : option.name;
 }

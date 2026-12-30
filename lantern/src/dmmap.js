@@ -4,7 +4,8 @@
 import { createMapView, shrinkImage } from "./battlemap.js";
 import { cellIndex, fogged, paintFog, TOKEN_KINDS } from "./mapgrid.js";
 import { sizeSquares } from "./distance.js";
-import { statBlock } from "./dmcombat.js";
+import { pickRows, remember, statBlock } from "./dmcombat.js";
+import { areaText, rowsInArea } from "./areas.js";
 import { mapImage, postMap } from "./table.js";
 import { h } from "./dom.js";
 
@@ -17,6 +18,8 @@ let selected = "";
 let local = null;
 let stroke = null;
 let busy = 0;
+// The first tap of a spell area: where it starts, until the second tap aims it.
+let areaStart = null;
 
 const say = (text) => {
   const node = document.getElementById("dm-map-status");
@@ -77,8 +80,34 @@ function paint() {
     const picked = local.tokens.find((token) => token.id === selected);
     hint.textContent = tool === "move"
       ? picked ? `${picked.name} is picked. Tap a square to move it there, or use the arrow keys.` : "Tap a token, then tap the square it moves to."
+      : tool === "area" ? areaHint()
       : tool === "hide" ? "Drag across squares to cover them in fog." : "Drag across squares to clear the fog.";
   }
+  const areaBox = document.getElementById("dm-map-area");
+  if (areaBox) areaBox.hidden = tool !== "area" && !local.area;
+}
+
+function areaShape() {
+  return document.getElementById("dm-area-shape")?.value || "sphere";
+}
+
+function areaHint() {
+  const shape = areaShape();
+  if (areaStart) return shape === "cube" ? "Now tap the way the cube grows." : "Now tap where it points.";
+  const now = local?.area ? `On the map: ${areaText(local.area)}. ` : "";
+  return `${now}${shape === "sphere" ? "Tap the square at its center." : shape === "cube" ? "Tap the corner square it starts from." : "Tap the caster's square, then where it points."}`;
+}
+
+function placeArea(cell) {
+  const shape = areaShape();
+  const size = Math.max(5, Math.min(300, Number(document.getElementById("dm-area-size")?.value) || 20));
+  if (shape !== "sphere" && !areaStart) {
+    areaStart = cell;
+    return paint();
+  }
+  const start = areaStart || cell;
+  areaStart = null;
+  void send({ op: "area", area: { shape, size, x: start.x, y: start.y, tx: cell.x, ty: cell.y } }, "The area is on the map. Pick who is inside to damage them.");
 }
 
 /** Called after each poll. A stroke or a save in flight keeps the DM's own copy. */
@@ -89,6 +118,7 @@ export function paintMapModule(room) {
 
 function move(token, x, y) {
   if (!local || x < 0 || y < 0 || x >= local.cols || y >= local.rows) return;
+  remember(`Move ${token.name}`);
   local = { ...local, tokens: local.tokens.map((item) => (item.id === token.id ? { ...item, x, y } : item)) };
   paint();
   const kind = document.getElementById("dm-map-move-kind")?.value || "walk";
@@ -139,7 +169,18 @@ function onClick(event) {
   if (!t) return;
   if (t.dataset.mapTool) {
     tool = t.dataset.mapTool;
+    areaStart = null;
     return paint();
+  }
+  if (t.id === "dm-area-pick") {
+    const ids = rowsInArea(local, local?.area);
+    if (!local?.area) return say("Place an area first: pick Spell area, then tap the map.");
+    pickRows(ids);
+    return say(ids.length ? `Picked ${ids.length} inside. In the order, Damage several rows applies the damage and saves.` : "No token from the order is inside the area.");
+  }
+  if (t.id === "dm-area-clear") {
+    areaStart = null;
+    return void send({ op: "area", area: null }, "The area is off the map.");
   }
   if (t.dataset.mapPick) {
     selected = selected === t.dataset.mapPick ? "" : t.dataset.mapPick;
@@ -174,6 +215,7 @@ export function bootMap(next) {
       paint();
     },
     onCell(cell) {
+      if (tool === "area") return placeArea(cell);
       const token = local?.tokens.find((item) => item.id === selected);
       if (token) move(token, cell.x, cell.y);
     },
@@ -196,6 +238,11 @@ export function bootMap(next) {
   module.addEventListener("change", (event) => {
     const target = event.target;
     if (target.dataset.mapElevation) void send({ op: "token-edit", id: target.dataset.mapElevation, elevation: Number(target.value) || 0 });
+    if ((target.id === "dm-area-shape" || target.id === "dm-area-size") && local?.area && !areaStart) {
+      // Changing the shape or size reshapes the area already placed, from the same start.
+      const area = { ...local.area, shape: areaShape(), size: Math.max(5, Math.min(300, Number(document.getElementById("dm-area-size")?.value) || 20)) };
+      void send({ op: "area", area });
+    }
     if (target.id === "dm-map-diagonals") void send({ op: "diagonals", diagonals: target.value }, target.value === "5105" ? "Diagonals count 5/10/5." : "Every diagonal is 5 ft.");
   });
   mount.addEventListener("keydown", (event) => {

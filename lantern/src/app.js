@@ -3722,16 +3722,16 @@ function runMacro(id, override = {}) {
     const note = document.getElementById("target-range");
     let mode = state.dice.mode;
     if (aim && note) {
-      note.textContent = [aim.feet != null ? `${aim.name} is ${aim.feet} ft away` : "", BAND_TEXT[aim.band], aim.disadvantage.length ? `disadvantage: ${aim.disadvantage.join(", ")}` : ""].filter(Boolean).join(", ");
+      note.textContent = [aim.feet != null ? `${aim.name} is ${aim.feet} ft away` : "", BAND_TEXT[aim.band], edgeText(aim)].filter(Boolean).join(", ");
     } else if (note) note.textContent = "";
-    // The map proposes disadvantage; a roll you already set to advantage or disadvantage stays yours.
-    if (aim?.disadvantage.length && mode === "normal") mode = "disadvantage";
+    // The map and conditions propose advantage or disadvantage; a roll you already set stays yours.
+    if (aim && aim.mode !== "normal" && mode === "normal") mode = aim.mode;
     // A d20 rolled at the table and typed in is the kept die: no second die, the bonus still adds.
     const typedField = document.getElementById("roll-typed");
     const typed = override.die ?? Number(typedField?.value);
     const physical = hit.sides === 20 && hit.count === 1 && Number.isInteger(typed) && typed >= 1 && typed <= 20;
     if (typedField) typedField.value = "";
-    const why = mode !== state.dice.mode ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : "";
+    const why = mode !== state.dice.mode ? ` (${mode})` : "";
     const result = performRoll({
       ...hit,
       mode: physical ? "normal" : mode,
@@ -3810,7 +3810,7 @@ function paintTargetReach() {
   const lines = attacks.map((macro) => {
     const aim = aimFor(macro);
     if (!aim || aim.band === "unknown") return "";
-    const extra = aim.disadvantage.length ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : "";
+    const extra = edgeText(aim) ? ` (${edgeText(aim)})` : "";
     return `${macro.label}: ${BAND_TEXT[aim.band]}${extra}`;
   }).filter(Boolean);
   const aim = attacks.length ? aimFor(attacks[0]) : null;
@@ -3818,7 +3818,17 @@ function paintTargetReach() {
   note.textContent = [head, lines.join("; ")].filter(Boolean).join(" ");
 }
 
-/** For an attack at the chosen target: how far, in range or not, and any disadvantage the map sees. */
+/** "advantage: Goblin is prone" or both, and that they cancel. */
+function edgeText(aim) {
+  const parts = [];
+  if (aim.disadvantage.length) parts.push(`disadvantage: ${aim.disadvantage.join(", ")}`);
+  if (aim.advantage?.length) parts.push(`advantage: ${aim.advantage.join(", ")}`);
+  if (aim.advantage?.length && aim.disadvantage.length) parts.push("they cancel");
+  if (aim.autoCrit) parts.push("a hit is a critical hit");
+  return parts.join("; ");
+}
+
+/** For an attack at the chosen target: how far, in range or not, and any advantage or disadvantage the map and conditions give. */
 function aimFor(macro) {
   const name = currentTarget();
   const { me, map } = myPlace();

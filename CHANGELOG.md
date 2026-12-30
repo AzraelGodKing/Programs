@@ -4,6 +4,7 @@
 
 ### Added
 
+- Lantern fights get six more tools: Undo for the DM's last combat step, spell areas (sphere, cube, cone, line) placed on the map that pick everyone inside, conditions that suggest advantage or disadvantage and critical hits, one-tap Multiattack that waits for Shield, half and three-quarters cover chosen by the DM, and a Practice fight table with sample heroes and monsters.
 - Lantern can keep a table for good. Table → Keep this table stops the 7-day idle clean-up for that table, for a campaign that runs for months. Keeping needs the site owner key (the LANTERN_OWNER_KEY secret), so other DMs' tables still expire.
 - Lantern fights take fewer taps. Legendary actions wait in a bar at the bottom of the DM screen instead of a pop-up. Saying yes to an opportunity attack rolls it straight away, with an optional typed d20. Each player chooses whether to be asked about opportunity attacks and Shield. Players can type in a real damage total as well as a d20. Legendary Resistance is offered on any failed creature save, including concentration and a new Save button on creature rows.
 - Lantern automates more of a fight, by 2014 rules. The server now keeps reactions, so a stale DM save can't restore a spent one, and a reaction comes back at the start of its owner's turn. Map tokens link to order rows and share one Hide switch; a hidden hero keeps their own row and token. Attacks on the DM screen pick a target with distance, reach and range, large creatures, height, and either diagonal rule, and movement counts against speed.

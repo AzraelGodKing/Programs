@@ -5,9 +5,10 @@ import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
 import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
 import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction, turnStarting } from "../src/combatstate.js";
-import { attackHits, cleanPromptSettings, QUIET_KINDS, quietFor, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, resistancePrompt, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
+import { attackHits, cleanPromptSettings, coverBonus, QUIET_KINDS, quietFor, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, resistancePrompt, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
 import { resistanceLeft } from "../src/resources.js";
 import { moveFeet } from "../src/distance.js";
+import { cleanArea } from "../src/areas.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
 import { cleanRollSettings, finishD100, flipCoin, rollLine, startRoll, stopCoin } from "../src/abilityroll.js";
 
@@ -593,6 +594,11 @@ export class TableRoom {
         case "diagonals":
           map.diagonals = payload.diagonals === "5105" ? "5105" : "5";
           break;
+        case "area":
+          // A spell area for everyone to see. Sending none clears it.
+          map.area = payload.area ? cleanArea(payload.area, map.cols, map.rows) : null;
+          if (payload.area && !map.area) throw new TableError("That area does not fit the map.");
+          break;
         case "size":
           map = resizeMap(map, payload.cols, payload.rows);
           break;
@@ -748,19 +754,21 @@ export class TableRoom {
         if (total == null || natural == null) throw new TableError("Give the attack's total and the number on the die.");
         if (target.ac == null) return { ...(await reply()), hits: null };
         const bonus = combat.shield[target.id] ? 5 : 0;
-        const hits = attackHits(total, natural, target.ac + bonus);
+        // Cover is the DM's call for this one attack: +2 for half, +5 for three-quarters.
+        const cover = coverBonus(payload.cover);
+        const hits = attackHits(total, natural, target.ac + bonus + cover);
         if (hits && natural !== 20 && target.seat && combat.settings.on && !quietFor(combat.settings, target.seat, "shield") && !bonus && !reactionUsed(combat, target.id) && !incapacitated(target)) {
           const seats = [...(await this.storage.list({ prefix: "seat:" })).values()];
           const character = seats.find((seat) => seat.name.toLowerCase() === target.seat.toLowerCase())?.snapshot?.character;
           const options = shieldOptions(character);
           if (options.length) {
-            const prompt = shieldPrompt({ id: hexId(), target, attacker, attack: typeof payload.attack === "string" ? payload.attack.slice(0, 40) : "Attack", total, natural, damage, options, now, settings: combat.settings });
+            const prompt = shieldPrompt({ id: hexId(), target, attacker, attack: typeof payload.attack === "string" ? payload.attack.slice(0, 40) : "Attack", total, natural, damage, cover, options, now, settings: combat.settings });
             combat.prompts = trimPrompts([...combat.prompts, prompt]);
             await this.storage.put("combat", combat);
-            return { ...(await reply()), hits, held: prompt.id, ac: target.ac };
+            return { ...(await reply()), hits, held: prompt.id, ac: target.ac + cover };
           }
         }
-        return { ...(await reply()), hits, ac: target.ac + bonus };
+        return { ...(await reply()), hits, ac: target.ac + bonus + cover };
       }
       case "resist-offer": {
         // A creature failed a save on the DM's screen. With Legendary Resistance left, the DM is asked.

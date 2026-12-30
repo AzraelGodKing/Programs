@@ -45,22 +45,23 @@ export const SRD_MONSTERS = [
   M("Orc", "1/2", 13, 15, [3, 1, 3, -2, 0, 0], [["Greataxe", 5, "1d12+3", "5"], ["Javelin", 5, "1d6+3", "5,30/120"]]),
   M("Hobgoblin", "1/2", 18, 11, [1, 1, 1, 0, 0, -1], [["Longsword", 3, "1d8+1", "5"], ["Longbow", 3, "1d8+1", "150/600"]]),
   M("Gnoll", "1/2", 15, 22, [2, 1, 0, -2, 0, -2], [["Bite", 4, "1d4+2", "5"], ["Spear", 4, "1d6+2", "5,20/60"]]),
-  M("Thug", "1/2", 11, 32, [2, 0, 2, 0, 0, 0], [["Mace", 4, "1d6+2", "5"]]),
+  M("Thug", "1/2", 11, 32, [2, 0, 2, 0, 0, 0], [["Mace", 4, "1d6+2", "5"]], { multiattack: [0, 0] }),
   M("Bugbear", "1", 16, 27, [2, 2, 1, -1, 0, -1], [["Morningstar", 4, "2d8+2", "5"]]),
   M("Dire wolf", "1", 14, 37, [3, 2, 2, -4, 1, -2], [["Bite", 5, "2d6+3", "5"]], { speed: 50, size: "Large" }),
   M("Ghoul", "1", 12, 22, [1, 2, 0, -2, 0, -2], [["Claws", 4, "2d4+2", "5"], ["Bite", 2, "2d6+2", "5"]]),
   M("Giant spider", "1", 14, 26, [2, 3, 1, -4, 0, -3], [["Bite", 5, "1d8+3", "5"]], { size: "Large" }),
   M("Ogre", "2", 11, 59, [4, -1, 3, -3, -2, -2], [["Greatclub", 6, "2d8+4", "5"], ["Javelin", 6, "2d6+4", "5,30/120"]], { speed: 40, size: "Large" }),
-  M("Bandit captain", "2", 15, 65, [2, 3, 2, 2, 0, 2], [["Scimitar", 5, "1d6+3", "5"], ["Dagger", 5, "1d4+3", "5,20/60"]]),
+  M("Bandit captain", "2", 15, 65, [2, 3, 2, 2, 0, 2], [["Scimitar", 5, "1d6+3", "5"], ["Dagger", 5, "1d4+3", "5,20/60"]], { multiattack: [0, 0, 1] }),
   M("Gelatinous cube", "2", 6, 84, [2, -4, 5, -5, -4, -5], [["Pseudopod", 4, "3d6", "5"]], { speed: 15, size: "Large" }),
-  M("Owlbear", "3", 13, 59, [4, 1, 3, -4, 1, -2], [["Beak", 7, "1d10+5", "5"], ["Claws", 7, "2d8+5", "5"]], { speed: 40, size: "Large" }),
+  M("Owlbear", "3", 13, 59, [4, 1, 3, -4, 1, -2], [["Beak", 7, "1d10+5", "5"], ["Claws", 7, "2d8+5", "5"]], { speed: 40, size: "Large", multiattack: [0, 1] }),
   M("Minotaur", "3", 14, 76, [4, 0, 3, -2, 3, -1], [["Greataxe", 6, "2d12+4", "5"], ["Gore", 6, "2d8+4", "5"]], { speed: 40, size: "Large" }),
-  M("Troll", "5", 15, 84, [4, 1, 5, -2, -1, -2], [["Claw", 7, "2d6+4", "5"], ["Bite", 7, "1d6+4", "5"]], { size: "Large" }),
-  M("Hill giant", "5", 13, 105, [5, -1, 4, -3, -1, -2], [["Greatclub", 8, "3d8+5", "10"], ["Rock", 8, "3d10+5", "60/240"]], { speed: 40, size: "Huge" }),
-  M("Young red dragon", "10", 18, 178, [6, 0, 5, 2, 0, 4], [["Bite", 10, "2d10+6", "10"], ["Claw", 10, "2d6+6", "5"]], { legendary: 0, speed: 40, size: "Large" }),
+  M("Troll", "5", 15, 84, [4, 1, 5, -2, -1, -2], [["Claw", 7, "2d6+4", "5"], ["Bite", 7, "1d6+4", "5"]], { size: "Large", multiattack: [1, 0, 0] }),
+  M("Hill giant", "5", 13, 105, [5, -1, 4, -3, -1, -2], [["Greatclub", 8, "3d8+5", "10"], ["Rock", 8, "3d10+5", "60/240"]], { speed: 40, size: "Huge", multiattack: [0, 0] }),
+  M("Young red dragon", "10", 18, 178, [6, 0, 5, 2, 0, 4], [["Bite", 10, "2d10+6", "10"], ["Claw", 10, "2d6+6", "5"]], { legendary: 0, speed: 40, size: "Large", multiattack: [0, 1, 1] }),
   M("Adult red dragon", "17", 19, 256, [8, 0, 7, 3, 1, 5], [["Bite", 14, "2d10+8", "10"], ["Claw", 14, "2d6+8", "5"], ["Tail", 14, "2d8+8", "15"]], {
     legendary: 3,
     lair: true,
+    multiattack: [0, 1, 1],
     speed: 40,
     size: "Huge",
     // Its legendary actions from the 2014 SRD, so the DM's prompt lists them with their costs.
@@ -71,6 +72,31 @@ export const SRD_MONSTERS = [
     ],
   }),
 ];
+
+const COUNTS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A creature's Multiattack as attack indexes, in the order the text names
+ * them: "three attacks: one with its bite and two with its claws" is
+ * [bite, claw, claw]. "Makes two attacks" with no names repeats the first.
+ * Text it cannot read gives [], and the DM attacks one at a time.
+ */
+export function multiattackPlan(text, attacks) {
+  const body = String(text || "").toLowerCase();
+  if (!body || !attacks?.length) return [];
+  const found = [];
+  attacks.forEach((attack, index) => {
+    const name = escape(attack.name.toLowerCase().replace(/\s*\(.*\)\s*$/, ""));
+    const pattern = new RegExp(`\\b(one|two|three|four|five|six)\\s+(?:with\\s+(?:its|his|her|their)\\s+)?${name}(?:e?s)?\\b`, "g");
+    for (const match of body.matchAll(pattern)) found.push({ at: match.index, index, count: COUNTS[match[1]] });
+  });
+  if (!found.length) {
+    const plain = body.match(/makes\s+(two|three|four|five|six)\s+(?:melee\s+|weapon\s+|ranged\s+)*attacks/);
+    return plain ? Array(COUNTS[plain[1]]).fill(0) : [];
+  }
+  return found.sort((a, b) => a.at - b.at).flatMap((item) => Array(item.count).fill(item.index)).slice(0, 8);
+}
 
 const MOD = (score) => Math.floor((Number(score) - 10) / 2);
 
@@ -105,6 +131,7 @@ export function fromLibrary(monster) {
     hp: monster.hp,
     mods: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((id) => [id, MOD(scores[id] ?? 10)])),
     attacks: attacksFromActions(monster.actions),
+    multiattack: multiattackPlan((monster?.actions || []).find((action) => /multiattack/i.test(action?.name || ""))?.text, attacksFromActions(monster.actions)),
     legendary: legendCount ? Number(legendCount[1]) : (monster?.legendary?.length ? 3 : 0),
     speed: walkSpeed(monster?.speed),
     size: monster?.size || "Medium",
@@ -149,6 +176,7 @@ export function monsterRows(monster, { count = 1, hidden = false, shared = true,
       order: sequence,
       mods: { ...monster.mods },
       attacks: monster.attacks.map((attack) => ({ ...attack })),
+      ...(monster.multiattack?.length ? { multiattack: [...monster.multiattack] } : {}),
       ref: monster.name,
       ...(monster.reactionText?.length ? { reactionText: monster.reactionText.map((entry) => ({ ...entry })) } : {}),
       ...(monster.legendText?.length ? { legendText: monster.legendText.map((entry) => ({ ...entry })) } : {}),

@@ -42,7 +42,9 @@ import { dmPalette } from "../lib/palette.js";
       <div class="gate-forms">
         <form id="open-form">
           <button class="btn primary" type="submit">Open a table</button>
+          <button class="btn" type="button" id="practice-fight">Practice fight</button>
         </form>
+        <p class="hint">Practice fight opens a table of its own with three sample heroes, goblins, and an owlbear on the map, so you can try every fight tool alone.</p>
         <form id="watch-form" class="seat-form">
           <label>Already have a code
             <input id="watch-code" maxlength="4" placeholder="Code" autocapitalize="characters" spellcheck="false">
@@ -166,6 +168,7 @@ import { dmPalette } from "../lib/palette.js";
       <button type="button" class="btn" id="dm-turn-back">Back</button>
       <button type="button" class="btn primary" id="dm-turn-next">Next</button>
       <button type="button" class="btn" id="dm-seat-party">Seat the party</button>
+      <button type="button" class="text-btn" data-combat-undo disabled>Nothing to undo</button>
     </div>
     <p id="dm-turn-banner" class="turn-banner">The round has not started</p>
     <section id="dm-legend-order" class="dm-legend-bar" aria-label="Legendary actions"></section>
@@ -480,7 +483,21 @@ import { dmPalette } from "../lib/palette.js";
         <button type="button" class="chip" data-map-tool="move" aria-pressed="true">Move tokens</button>
         <button type="button" class="chip" data-map-tool="hide" aria-pressed="false">Add fog</button>
         <button type="button" class="chip" data-map-tool="reveal" aria-pressed="false">Clear fog</button>
+        <button type="button" class="chip" data-map-tool="area" aria-pressed="false">Spell area</button>
       </div>
+    </div>
+    <div class="turn-actions" id="dm-map-area">
+      <label class="inline-field">Shape
+        <select id="dm-area-shape">
+          <option value="sphere">Sphere or circle (radius)</option>
+          <option value="cube">Cube</option>
+          <option value="cone">Cone</option>
+          <option value="line">Line, 5 ft wide</option>
+        </select>
+      </label>
+      <label class="inline-field">Feet <input id="dm-area-size" type="number" min="5" max="300" step="5" value="20" inputmode="numeric"></label>
+      <button type="button" class="btn" id="dm-area-pick">Pick who is inside</button>
+      <button type="button" class="text-btn" id="dm-area-clear">Clear the area</button>
     </div>
     <p id="dm-map-hint" class="hint"></p>
     <label class="inline-field">Your next move is
@@ -494,6 +511,7 @@ import { dmPalette } from "../lib/palette.js";
     <label class="inline-field"><input type="checkbox" id="dm-map-no-oa"> No opportunity attacks</label>
     <div id="dm-map" role="group" aria-label="Battle map"></div>
     <p id="dm-map-status" class="hint" role="status"></p>
+    <button type="button" class="text-btn" data-combat-undo disabled>Nothing to undo</button>
     <details open>
       <summary>Tokens</summary>
       <div class="turn-actions">

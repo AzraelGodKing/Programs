@@ -76,6 +76,11 @@ function cleanMonsterBits(item) {
       ...cleanReachRange(attack),
     })).filter((attack) => attack.name);
   }
+  // Multiattack as attack indexes, read from the stat block once, like the attacks themselves.
+  if (bits.attacks && Array.isArray(item.multiattack)) {
+    const plan = item.multiattack.filter((index) => Number.isInteger(index) && index >= 0 && index < bits.attacks.length).slice(0, 8);
+    if (plan.length > 1) bits.multiattack = plan;
+  }
   // Reaction and legendary text from the stat block, for the DM's prompts. Players never get these.
   if (Array.isArray(item.reactionText) && item.reactionText.length) {
     const entries = item.reactionText.slice(0, 4).map((entry) => ({ name: text(entry?.name, 60), text: text(entry?.text, 300) })).filter((entry) => entry.name);
@@ -188,7 +193,7 @@ export function advanceTurn(input, direction = 1, now = Date.now(), rollD6 = () 
 export function playerOrder(input, viewer = "player") {
   const order = cleanOrder(input);
   const shown = order.combatants.filter((person) => !person.hidden || (viewer === "player" && person.seat)).map((person) => {
-    const { mods, attacks, legendary, lair, ref, reactionText, legendText, uses, useNotes, ...rest } = person;
+    const { mods, attacks, multiattack, legendary, lair, ref, reactionText, legendText, uses, useNotes, ...rest } = person;
     return rest;
   });
   const activeHidden = order.activeId && !shown.some((person) => person.id === order.activeId);
