@@ -21,7 +21,7 @@ import { BASE_LIST, COUNTER_CAP, counterFor, findOffer, formatCoin, parseCoin, s
 import { normalize } from "./store.js";
 import { DM_NAME, createRoom, describeSetup, fetchRoom, normalizeCode, postBoard, postOrder, postTalk, setShop } from "./table.js";
 import { bootLibrary } from "./dmlibrary.js";
-import { bootCombat, combatRowBits, combatTableChanged, rowSpeed, stepTurn } from "./dmcombat.js";
+import { bootCombat, combatRowBits, combatTableChanged, paintFight, rowSpeed, stepTurn } from "./dmcombat.js";
 import { asksTableChanged, bootAsks, paintAsks } from "./dmasks.js";
 import { glanceNodes, paintPacks } from "./dmparty.js";
 import { bootRewards, paintRewards, rewardsTableChanged } from "./dmrewards.js";
@@ -1020,7 +1020,9 @@ async function poll() {
   if (xcard) xcard.hidden = !room.board?.xcard;
   paintShopLive(room);
   ensureShopForm(room);
-  const next = JSON.stringify(room);
+  // The server clock ticks in every look; it is not a change worth repainting for.
+  const next = JSON.stringify({ ...room, combat: room.combat ? { ...room.combat, now: 0 } : room.combat });
+  paintFight(room);
   if (next === signature) return;
   signature = next;
   renderRoom(room);

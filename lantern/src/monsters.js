@@ -3,6 +3,7 @@
 // used under the Creative Commons Attribution 4.0 license.
 
 import { parseReachRange, walkSpeed } from "./distance.js";
+import { legendaryCost } from "./prompts.js";
 
 // Each attack is [name, to hit, damage, reach and range]: "5" is reach 5 ft,
 // "80/320" is range 80/320 ft, and "5,20/60" is a melee or thrown weapon.
@@ -94,6 +95,9 @@ export function fromLibrary(monster) {
     legendary: legendCount ? Number(legendCount[1]) : (monster?.legendary?.length ? 3 : 0),
     speed: walkSpeed(monster?.speed),
     size: monster?.size || "Medium",
+    reactionText: (monster?.reactions || []).filter((entry) => entry?.name).map((entry) => ({ name: String(entry.name).replace(/\.$/, ""), text: entry.text || "" })),
+    // The first legendary entry is usually the "can take 3 legendary actions" rule, which has no name.
+    legendText: (monster?.legendary || []).filter((entry) => entry?.name).map((entry) => ({ name: String(entry.name).replace(/\.$/, ""), text: entry.text || "", cost: legendaryCost(entry.name, entry.text) })),
   };
 }
 
@@ -129,6 +133,8 @@ export function monsterRows(monster, { count = 1, hidden = false, shared = true,
       mods: { ...monster.mods },
       attacks: monster.attacks.map((attack) => ({ ...attack })),
       ref: monster.name,
+      ...(monster.reactionText?.length ? { reactionText: monster.reactionText.map((entry) => ({ ...entry })) } : {}),
+      ...(monster.legendText?.length ? { legendText: monster.legendText.map((entry) => ({ ...entry })) } : {}),
       ...(hidden ? { hidden: true } : {}),
       ...(monster.legendary ? { legendary: { max: monster.legendary, used: 0 } } : {}),
       ...(monster.lair && index === 0 ? { lair: true } : {}),

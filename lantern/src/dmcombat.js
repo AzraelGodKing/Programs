@@ -11,6 +11,8 @@ import { advanceTurn, cleanOrder } from "./order.js";
 import { fromLibrary, monsterRows, SRD_MONSTERS } from "./monsters.js";
 import { normalize } from "./store.js";
 import { postCombat } from "./table.js";
+import { DM_NAME } from "./names.js";
+import { paintPrompt } from "./promptview.js";
 import { h } from "./dom.js";
 
 const LOG_CAP = 30;
@@ -259,10 +261,33 @@ function rollAttack(person, attack, { target = null, option = null, typedDie = n
   const tag = die === 20 ? " Natural 20." : die === 1 ? " Natural 1." : "";
   const dice = rolled.length > 1 ? `${rolled.join(" and ")}, ${mode}` : `${die}`;
   const aim = target ? ` vs ${target.name}${option?.feet != null ? ` (${option.feet} ft${BAND_TEXT[option.band] ? `, ${BAND_TEXT[option.band]}` : ""})` : ""}` : "";
-  const hits = target?.ac != null ? (die === 20 || (die !== 1 && hitTotal >= target.ac)) : null;
-  const verdict = hits == null ? "" : hits ? ` Hits AC ${target.ac}.` : ` Misses AC ${target.ac}.`;
-  noteRoll(`${person.name}: ${attack.name}${aim} ${hitTotal} to hit (${dice}${signed(attack.hit)}), ${damageLine}.${tag}${verdict}`);
-  return { die, total: hitTotal, damage, hits };
+  noteRoll(`${person.name}: ${attack.name}${aim} ${hitTotal} to hit (${dice}${signed(attack.hit)}), ${damageLine}.${tag}`);
+  return { die, total: hitTotal, damage };
+}
+
+/**
+ * Sends a rolled attack to the server, which checks it against the target's
+ * AC (with Shield, if it is up). A hit on a hero who could cast Shield waits
+ * for their answer; any other hit lands here, as the Hit button would.
+ */
+async function resolveAttack(person, attack, target, rolled) {
+  if (!target) return;
+  if (target.ac == null) {
+    noteRoll(`${target.name} has no AC on the order. Use Hit if it lands.`, "note");
+    return;
+  }
+  const result = await fight({ op: "attack", attacker: person.id, target: target.id, attack: attack.name, total: rolled.total, natural: rolled.die, damage: rolled.damage ?? 0 });
+  if (!result) return;
+  if (result.held) {
+    noteRoll(`That hits AC ${result.ac}. ${target.name} can cast Shield: the damage waits for their answer.`, "note");
+    return;
+  }
+  if (!result.hits) {
+    noteRoll(`Misses ${target.name}, AC ${result.ac}.`, "note");
+    return;
+  }
+  noteRoll(`Hits ${target.name}, AC ${result.ac}.`, "note");
+  if (rolled.damage) await hitRow(target.id, rolled.damage);
 }
 
 function strike(form) {
@@ -277,8 +302,9 @@ function strike(form) {
   const chosen = form.elements.mode.value;
   const mode = chosen === "auto" ? (option?.disadvantage.length ? "disadvantage" : "normal") : chosen;
   if (option?.band === "out") noteRoll(`${find(targetId)?.name} looks out of range for ${attack.name}. Rolled anyway: you decide.`, "note");
-  rollAttack(person, attack, {
-    target: targetId ? find(targetId) : null,
+  const target = targetId ? find(targetId) : null;
+  const rolled = rollAttack(person, attack, {
+    target,
     option,
     typedDie: Number.isInteger(die) && die >= 1 && die <= 20 ? die : null,
     typedDamage: Number.isInteger(damage) && damage >= 0 ? damage : null,
@@ -287,6 +313,7 @@ function strike(form) {
   aiming = null;
   aimDraft = {};
   hooks.refresh?.();
+  void resolveAttack(person, attack, target, rolled);
 }
 
 function concentrationRoll(person, taken) {
@@ -409,6 +436,18 @@ async function onClick(event) {
     }
     return;
   }
+  const answer = target.closest("[data-prompt-answer]");
+  if (answer) {
+    const prompt = (hooks.room()?.combat?.prompts || []).find((item) => item.id === answer.dataset.promptAnswer);
+    if (prompt) await answerPrompt(prompt, answer.dataset.option);
+    return;
+  }
+  const skip = target.closest("[data-prompt-skip]");
+  if (skip) {
+    const prompt = (hooks.room()?.combat?.prompts || []).find((item) => item.id === skip.dataset.promptSkip);
+    if (prompt) await answerPrompt(prompt, "no", "skip");
+    return;
+  }
   const reaction = target.closest("[data-combat-reaction]");
   if (reaction) {
     await fight({ op: "reaction-set", id: reaction.dataset.combatReaction, used: reaction.dataset.used !== "true" });
@@ -483,6 +522,10 @@ async function onChange(event) {
     hooks.refresh?.();
     return;
   }
+  if (target.id === "dm-prompts-on" || target.id === "dm-prompts-seconds") {
+    await fight({ op: "prompt-settings", on: document.getElementById("dm-prompts-on")?.checked !== false, seconds: Number(document.getElementById("dm-prompts-seconds")?.value) || 0 });
+    return;
+  }
   if (target.dataset.combatMoved) {
     const feet = Math.max(0, Math.min(999, Number(target.value) || 0));
     await fight({ op: "move-set", id: target.dataset.combatMoved, feet });
@@ -542,6 +585,69 @@ export function bootCombat(next) {
     void areaDamage(event.target);
   });
   setInterval(paintTimer, 1000);
+}
+
+// --- Prompts --------------------------------------------------------------------
+
+const loggedPrompts = new Set();
+let promptsPrimed = "";
+
+/** Answers a prompt, the DM's own or a player's, and logs what the server says happened. */
+async function answerPrompt(prompt, option, op = "answer") {
+  const result = await fight({ op, id: prompt.id, option });
+  if (result?.prompt) logPrompt(result.prompt);
+  const target = result?.prompt?.target && find(result.prompt.target);
+  if (result?.prompt?.status === "yes" && result.prompt.kind === "opportunity" && !find(result.prompt.row)?.seat) {
+    // A creature's opportunity attack: open its picker on the mover, ready to roll or type.
+    const person = find(result.prompt.row);
+    const chosen = Number(String(result.prompt.answer).replace("attack-", ""));
+    if (person?.attacks?.[chosen]) {
+      aiming = { id: person.id, index: chosen };
+      aimDraft = target ? { target: target.id } : {};
+      hooks.refresh?.();
+    }
+  }
+}
+
+function logPrompt(prompt) {
+  if (!prompt || prompt.status === "pending" || loggedPrompts.has(prompt.id)) return;
+  loggedPrompts.add(prompt.id);
+  const how = { yes: "", no: "Declined. ", expired: "No answer in time. ", skipped: "Skipped. " }[prompt.status] || "";
+  noteRoll(`${how}${prompt.result || prompt.trigger}`, "note");
+}
+
+/** Called after each look at the table: the DM's prompt dialog, the list of every prompt, and the log of answers. */
+export function paintFight(room) {
+  if (!hooks) return;
+  const combat = room?.combat;
+  const prompts = combat?.prompts || [];
+  const key = hooks.code() || "";
+  if (promptsPrimed !== key) {
+    // Answers from before this page opened are already in the log.
+    for (const prompt of prompts) if (prompt.status !== "pending") loggedPrompts.add(prompt.id);
+    promptsPrimed = key;
+  }
+  for (const prompt of prompts) logPrompt(prompt);
+  const offset = (combat?.now || Date.now()) - Date.now();
+  paintPrompt({
+    prompts: prompts.filter((prompt) => prompt.to === DM_NAME),
+    offset,
+    title: "React for a creature?",
+    onAnswer: (prompt, option) => answerPrompt(prompt, option),
+  });
+  const on = document.getElementById("dm-prompts-on");
+  if (on && combat?.settings && document.activeElement !== on) on.checked = combat.settings.on;
+  const seconds = document.getElementById("dm-prompts-seconds");
+  if (seconds && combat?.settings && document.activeElement !== seconds) seconds.value = String(combat.settings.seconds);
+  const mount = document.getElementById("dm-prompts");
+  if (!mount || mount.contains(document.activeElement)) return;
+  const waiting = prompts.filter((prompt) => prompt.status === "pending");
+  mount.replaceChildren(...(waiting.length ? waiting.map((prompt) => h("div", { class: "gear-row" }, [
+    h("span", {}, `${prompt.to === DM_NAME ? "You" : prompt.to}: ${prompt.trigger}`),
+    ...prompt.options.map((option) => h("button", { type: "button", class: "text-btn", "data-prompt-answer": prompt.id, "data-option": option.id }, option.label)),
+    h("button", { type: "button", class: "text-btn", "data-prompt-answer": prompt.id, "data-option": "no" }, "No"),
+    h("button", { type: "button", class: "text-btn", "data-prompt-skip": prompt.id }, "Skip"),
+  ])) : [h("p", { class: "empty" }, "No prompt is waiting.")]));
 }
 
 /** Called when the table changes, so the roll log follows the table code. */

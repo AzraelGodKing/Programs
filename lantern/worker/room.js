@@ -4,7 +4,8 @@ import { advanceTurn, blankDeath, blankOrder, cleanOrder, playerOrder } from "..
 import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
 import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
-import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction } from "../src/combatstate.js";
+import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction, turnStarting } from "../src/combatstate.js";
+import { attackHits, cleanPromptSettings, landHeld, legendaryPrompts, opportunityPrompt, opportunityReactors, overdue, promptsFor, shieldOptions, shieldPrompt, trimPrompts } from "../src/prompts.js";
 import { moveFeet } from "../src/distance.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
 import { cleanRollSettings, finishD100, flipCoin, rollLine, startRoll, stopCoin } from "../src/abilityroll.js";
@@ -27,6 +28,15 @@ const BUYBACK_CAP = 60;
 const PRICE_CAP = 10_000_000;
 
 export class TableError extends Error {}
+
+// One fight change at a time per table, so two quick taps on a prompt cannot both pass the checks.
+const QUEUES = new WeakMap();
+function serial(storage, task) {
+  const before = QUEUES.get(storage) || Promise.resolve();
+  const run = before.then(task, task);
+  QUEUES.set(storage, run.catch(() => {}));
+  return run;
+}
 
 function collapse(value) {
   return value.split(/\s+/).filter(Boolean).join(" ");
@@ -410,6 +420,7 @@ export class TableRoom {
 
   async view(token = "") {
     if (!await this.storage.get("meta")) return null;
+    await this.settle();
     let who = await this.role(token);
     if (!who && await this.watching(token)) who = { role: "watch", name: "" };
     const storedShop = await this.storage.get("shop");
@@ -482,7 +493,7 @@ export class TableRoom {
       buybacks: buybacks.map((line) => ({ ...line })),
       messages,
       order: who.role === "dm" ? order : playerOrder(order),
-      combat: combatFor(await this.storage.get("combat"), order, who),
+      combat: who.role === "watch" ? undefined : { ...combatFor(await this.storage.get("combat"), order, who), now: Date.now() },
       map,
       watch: who.role === "dm" ? Boolean((await this.storage.get("meta")).watchToken) : undefined,
       locked: false,
@@ -531,13 +542,33 @@ export class TableRoom {
         else delete piece.elevation;
       }
       const row = order.started && piece.combatantId === order.activeId ? piece.combatantId : "";
+      let combat = followOrder(await this.storage.get("combat"), order);
       if (row && (kind === "walk" || kind === "disengage")) {
-        const feet = moveFeet(before, piece, map.diagonals);
-        let combat = followOrder(await this.storage.get("combat"), order);
-        combat = addMoved(combat, row, feet);
-        await this.storage.put("combat", combat);
+        combat = addMoved(combat, row, moveFeet(before, piece, map.diagonals));
         moved = { id: row, feet: combat.moved[row] || 0 };
       }
+      // Walking out of reach provokes. Disengage, teleports, shoves, and the DM's "no opportunity attacks" do not.
+      if (kind === "walk" && order.started && piece.combatantId && combat.settings.on && !(who.role === "dm" && payload.noOpportunity === true)) {
+        const seats = [...(await this.storage.list({ prefix: "seat:" })).values()];
+        const sheet = (person) => seats.find((seat) => seat.name.toLowerCase() === (person.seat || "").toLowerCase())?.snapshot?.character;
+        const reactors = opportunityReactors({
+          order,
+          map,
+          moverId: piece.combatantId,
+          from: before,
+          to: { x: piece.x, y: piece.y, elevation: piece.elevation || 0 },
+          used: (id) => reactionUsed(combat, id) || combat.prompts.some((prompt) => prompt.row === id && prompt.status === "pending" && prompt.kind === "opportunity"),
+          macrosFor: (person) => sheet(person)?.extras?.macros || [],
+        });
+        const mover = order.combatants.find((person) => person.id === piece.combatantId);
+        for (const { person, options } of reactors) {
+          const prompt = opportunityPrompt({ id: hexId(), reactor: person, options, mover, now, settings: combat.settings });
+          if (prompt) combat.prompts.push(prompt);
+        }
+        combat.prompts = trimPrompts(combat.prompts);
+        if (who.role === "dm" && reactors.length) moved = { ...(moved || {}), prompted: reactors.length };
+      }
+      await this.storage.put("combat", combat);
     } else {
       if (who.role !== "dm") throw new TableError("Only the DM draws the map.");
       switch (op) {
@@ -613,19 +644,54 @@ export class TableRoom {
    * fight state follows the turn. Pass the map when it changed too.
    */
   async commitOrder(orderInput, mapInput) {
+    await this.settle();
     const map = mapInput || cleanMap(await this.storage.get("map"));
     const linked = linkTokens(map, cleanOrder(orderInput));
     const order = cleanOrder(linked.order);
-    const combat = followOrder(await this.storage.get("combat"), order);
+    const stored = await this.storage.get("combat");
+    const previous = cleanOrder((await this.storage.get("order")) || blankOrder());
+    const starting = turnStarting(stored, order);
+    const combat = followOrder(stored, order);
+    // At the end of another creature's turn, the DM is asked about each creature's legendary actions.
+    const ending = previous.started && previous.activeId !== order.activeId ? previous.activeId : "";
+    if (starting && ending && combat.settings.on && order.combatants.some((person) => person.id === ending)) {
+      combat.prompts = combat.prompts.filter((prompt) => !(prompt.kind === "legendary" && prompt.status === "pending"));
+      combat.prompts = trimPrompts([...combat.prompts, ...legendaryPrompts({ order, endingId: ending, now: Date.now(), settings: combat.settings, makeId: hexId })]);
+    }
     const writes = { order, combat };
     if (mapInput || linked.changed) writes.map = cleanMap(linked.map);
     await this.storage.put(writes);
     return { order, map: writes.map || map, combat };
   }
 
-  /** Fight state with its own rules: reactions and the one hidden switch. */
+  /**
+   * Turns prompts past their time into a "no", and lands the damage a Shield
+   * prompt was holding. Runs on every read and write, so no timer is needed.
+   */
+  async settle(now = Date.now()) {
+    const combat = cleanCombat(await this.storage.get("combat"));
+    const late = overdue(combat.prompts, now);
+    if (!late.length) return;
+    const order = cleanOrder((await this.storage.get("order")) || blankOrder());
+    let hurt = false;
+    for (const prompt of late) {
+      prompt.status = "expired";
+      if (prompt.kind === "shield") {
+        prompt.result = landHeld(order, prompt, 0);
+        hurt = true;
+      }
+    }
+    await this.storage.put(hurt ? { combat, order: cleanOrder(order) } : { combat });
+  }
+
+  /** Fight state with its own rules: reactions, the one hidden switch, attacks, and prompts. */
   async combat(token, payload) {
+    return serial(this.storage, () => this.combatNow(token, payload));
+  }
+
+  async combatNow(token, payload) {
     if (!await this.storage.get("meta")) return null;
+    await this.settle();
     const who = await this.role(token);
     if (!who) throw new TableError("Sit down before you join the fight.");
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new TableError("Expected an object.");
@@ -635,7 +701,7 @@ export class TableRoom {
     const reply = async (next) => {
       await this.storage.setAlarm(now + IDLE_MS);
       const shown = next || order;
-      return { ok: true, combat: combatFor(await this.storage.get("combat"), shown, who), order: who.role === "dm" ? shown : playerOrder(shown) };
+      return { ok: true, combat: { ...combatFor(await this.storage.get("combat"), shown, who), now: Date.now() }, order: who.role === "dm" ? shown : playerOrder(shown) };
     };
     switch (payload.op) {
       case "reaction-use": {
@@ -653,6 +719,95 @@ export class TableRoom {
         if (who.role !== "dm") throw new TableError("Only the DM resets a reaction.");
         if (!order.combatants.some((person) => person.id === payload.id)) throw new TableError("That row is gone.");
         await this.storage.put("combat", setReaction(combat, payload.id, payload.used === true));
+        return reply();
+      }
+      case "attack": {
+        // The DM's creature swings at a row. A hit on a hero who knows Shield waits for their answer.
+        if (who.role !== "dm") throw new TableError("Only the DM rolls creature attacks here.");
+        const attacker = order.combatants.find((person) => person.id === payload.attacker);
+        const target = order.combatants.find((person) => person.id === payload.target);
+        if (!attacker || !target) throw new TableError("That row is gone.");
+        const total = intField(payload.total, null, -20, 99);
+        const natural = intField(payload.natural, null, 1, 20);
+        const damage = intField(payload.damage, 0, 0, 9999);
+        if (total == null || natural == null) throw new TableError("Give the attack's total and the number on the die.");
+        if (target.ac == null) return { ...(await reply()), hits: null };
+        const bonus = combat.shield[target.id] ? 5 : 0;
+        const hits = attackHits(total, natural, target.ac + bonus);
+        if (hits && natural !== 20 && target.seat && combat.settings.on && !bonus && !reactionUsed(combat, target.id) && !incapacitated(target)) {
+          const seats = [...(await this.storage.list({ prefix: "seat:" })).values()];
+          const character = seats.find((seat) => seat.name.toLowerCase() === target.seat.toLowerCase())?.snapshot?.character;
+          const options = shieldOptions(character);
+          if (options.length) {
+            const prompt = shieldPrompt({ id: hexId(), target, attacker, attack: typeof payload.attack === "string" ? payload.attack.slice(0, 40) : "Attack", total, natural, damage, options, now, settings: combat.settings });
+            combat.prompts = trimPrompts([...combat.prompts, prompt]);
+            await this.storage.put("combat", combat);
+            return { ...(await reply()), hits, held: prompt.id, ac: target.ac };
+          }
+        }
+        return { ...(await reply()), hits, ac: target.ac + bonus };
+      }
+      case "answer":
+      case "skip": {
+        const prompt = combat.prompts.find((item) => item.id === payload.id);
+        if (!prompt) throw new TableError("That prompt is gone.");
+        if (who.role !== "dm" && prompt.to.toLowerCase() !== who.name.toLowerCase()) throw new TableError("That prompt is not yours to answer.");
+        if (payload.op === "skip" && who.role !== "dm") throw new TableError("Only the DM skips a prompt.");
+        if (prompt.status === "expired") throw new TableError("That prompt timed out.");
+        if (prompt.status !== "pending") throw new TableError("That prompt is already answered.");
+        const row = order.combatants.find((person) => person.id === prompt.row);
+        const target = order.combatants.find((person) => person.id === prompt.target);
+        let changedOrder = false;
+        const option = prompt.options.find((item) => item.id === payload.option);
+        if (payload.op === "skip" || payload.option === "no" || !row) {
+          prompt.status = payload.op === "skip" ? "skipped" : "no";
+          if (prompt.kind === "shield") {
+            prompt.result = landHeld(order, prompt, 0);
+            changedOrder = true;
+          }
+        } else {
+          if (!option) throw new TableError("Pick one of the choices.");
+          const out = incapacitated(row);
+          if (out) throw new TableError(`${row.name} cannot act while ${out}.`);
+          if (prompt.kind === "opportunity" || prompt.kind === "shield") {
+            if (reactionUsed(combat, row.id)) throw new TableError("That reaction is already used this round.");
+            combat.reactions = setReaction(combat, row.id, true).reactions;
+          }
+          if (prompt.kind === "shield") {
+            combat.shield[row.id] = true;
+            prompt.result = `${row.name} casts Shield: AC ${(row.ac ?? 0) + 5} until the start of their next turn. ${landHeld(order, prompt, 5)}`;
+            changedOrder = true;
+          } else if (prompt.kind === "opportunity") {
+            prompt.result = `${row.name} takes an opportunity attack on ${target?.name || "the mover"}: ${option.label}.`;
+          } else if (prompt.kind === "legendary") {
+            const left = (row.legendary?.max || 0) - (row.legendary?.used || 0);
+            const cost = option.cost || 1;
+            if (cost > left) throw new TableError(`${row.name} has ${left} legendary ${left === 1 ? "action" : "actions"} left.`);
+            row.legendary.used += cost;
+            changedOrder = true;
+            prompt.result = `${row.name} uses ${option.label}. ${left - cost} left.`;
+          }
+          prompt.status = "yes";
+          prompt.answer = option.id;
+        }
+        await this.storage.put("combat", combat);
+        const saved = changedOrder ? (await this.commitOrder(order)).order : order;
+        return { ...(await reply(saved)), prompt: promptsFor([prompt], who)[0], ...(option?.level && prompt.status === "yes" ? { slot: option.level } : {}) };
+      }
+      case "prompt-settings": {
+        if (who.role !== "dm") throw new TableError("Only the DM sets prompts.");
+        combat.settings = cleanPromptSettings({ ...combat.settings, ...(typeof payload.on === "boolean" ? { on: payload.on } : {}), ...(payload.seconds !== undefined ? { seconds: payload.seconds } : {}) });
+        if (!combat.settings.on) {
+          for (const prompt of combat.prompts) {
+            if (prompt.status !== "pending") continue;
+            prompt.status = "skipped";
+            if (prompt.kind === "shield") prompt.result = landHeld(order, prompt, 0);
+          }
+          await this.storage.put("combat", combat);
+          await this.commitOrder(order);
+          return reply((await this.storage.get("order")) && cleanOrder(await this.storage.get("order")));
+        }
+        await this.storage.put("combat", combat);
         return reply();
       }
       case "move-set": {

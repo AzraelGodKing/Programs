@@ -103,7 +103,8 @@ test("rows that leave lose their state and a finished fight forgets it", () => {
 test("viewers get only their share of the fight state", () => {
   const order = cleanOrder({ combatants: [row("Mira", { seat: "Ann" }), row("Ogre")] });
   const combat = setReaction(blankCombat(), "ogre", true);
-  assert.deepEqual(combatFor(combat, order, { role: "dm" }), { reactions: { mira: false, ogre: true }, moved: {} });
+  const dm = combatFor(combat, order, { role: "dm" });
+  assert.deepEqual([dm.reactions, dm.moved, dm.prompts, dm.settings], [{ mira: false, ogre: true }, {}, [], { on: true, seconds: 30 }]);
   assert.deepEqual(combatFor(combat, order, { role: "player", name: "ann" }).reactions, { mira: false });
   assert.equal(combatFor(combat, order, { role: "watch" }), null);
 });

@@ -240,6 +240,23 @@ import { dmPalette } from "../lib/palette.js";
       </form>
       <p class="hint">Each picked row rolls its own save: a seat uses the hero's sheet, a monster its modifiers.</p>
     </details>
+    <details id="dm-prompts-box">
+      <summary>Reaction prompts</summary>
+      <div class="form">
+        <label class="inline-field"><input type="checkbox" id="dm-prompts-on" checked> Ask about opportunity attacks, Shield, and legendary actions</label>
+        <label>Time to answer
+          <select id="dm-prompts-seconds">
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">1 minute</option>
+            <option value="120">2 minutes</option>
+            <option value="0">No limit</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">No answer in time means no. You can answer or skip any prompt, a player's too.</p>
+      <div id="dm-prompts" class="stack"></div>
+    </details>
     <div id="dm-order-list" class="stack"></div>
     <section class="dm-log" aria-label="Your rolls">
       <h3>Your rolls</h3>
@@ -472,6 +489,7 @@ import { dmPalette } from "../lib/palette.js";
         <option value="forced">forced, like a shove</option>
       </select>
     </label>
+    <label class="inline-field"><input type="checkbox" id="dm-map-no-oa"> No opportunity attacks</label>
     <div id="dm-map" role="group" aria-label="Battle map"></div>
     <p id="dm-map-status" class="hint" role="status"></p>
     <details open>

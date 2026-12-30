@@ -92,8 +92,10 @@ function move(token, x, y) {
   local = { ...local, tokens: local.tokens.map((item) => (item.id === token.id ? { ...item, x, y } : item)) };
   paint();
   const kind = document.getElementById("dm-map-move-kind")?.value || "walk";
-  void send({ op: "token-move", id: token.id, x, y, kind }).then((result) => {
-    if (result?.moved) say(movedText(result.moved));
+  const noOpportunity = document.getElementById("dm-map-no-oa")?.checked === true;
+  void send({ op: "token-move", id: token.id, x, y, kind, noOpportunity }).then((result) => {
+    if (result?.moved?.feet != null) say(`${movedText(result.moved)}${result.moved.prompted ? ` ${result.moved.prompted} can take an opportunity attack.` : ""}`);
+    else if (result?.moved?.prompted) say(`${result.moved.prompted} can take an opportunity attack.`);
   });
 }
 

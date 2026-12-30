@@ -117,6 +117,7 @@ import {
   weaponReach,
 } from "./extras.js";
 import { BAND_TEXT, parseReachRange, reachRangeText, targetOptions, tokenOf, distanceFeet } from "./distance.js";
+import { paintPrompt } from "./promptview.js";
 import { armorClass } from "./armor.js";
 import { blankDeath, cleanDeath, cleanOrder, sortOrder } from "./order.js";
 import { DM_NAME, SOLO_ROOM, fetchRoom, joinRoom, loadSeat, normalizeCode, postBoard, postBuyback, postCombat, postInitiative, postTalk, postVitals, pushTable, rollSummary, saveSeat, sharedSnapshot } from "./table.js";
@@ -4894,8 +4895,41 @@ function noticeMentions(messages, seat) {
   }
 }
 
+/** A reaction prompt for this seat, as a dialog with a countdown. A new one pings, like your turn does. */
+function paintMyPrompt(room) {
+  if (!atSharedTable()) return;
+  const offset = (room.combat?.now || Date.now()) - Date.now();
+  paintPrompt({
+    prompts: room.combat?.prompts || [],
+    offset,
+    onNew: () => {
+      if (alertPrefs().turn) ping("React?");
+    },
+    onAnswer: async (prompt, option) => {
+      const seat = loadSeat();
+      try {
+        const result = await postCombat(seat.room, { op: "answer", id: prompt.id, option }, seat.token);
+        if (lastRoom && result.combat) lastRoom.combat = result.combat;
+        if (result.order) applySharedOrder(result.order);
+        if (result.slot) {
+          // The sheet lives here, so this page spends the slot the server accepted.
+          state.character.extras = tickSlot(extras(), result.slot, 1);
+          persist(`Casts Shield with a level ${result.slot} slot.`);
+          renderKit();
+        } else if (result.prompt?.status === "yes") persist(result.prompt.result || "Takes a reaction.");
+        if (result.prompt?.result) setText(document.getElementById("roll-live"), result.prompt.result);
+      } catch (error) {
+        setSaveStatus(error.message);
+      }
+      paintMyPrompt(lastRoom || room);
+      paintTurnHelper();
+    },
+  });
+}
+
 function paintRoomExtras(room, seat) {
   lastRoom = room;
+  paintMyPrompt(room);
   const { colors, portraits } = roomColors(room.players);
   paintTalk(document.getElementById("talk-log"), room.messages || [], {
     interactive: true,

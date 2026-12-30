@@ -75,6 +75,15 @@ function cleanMonsterBits(item) {
       ...cleanReachRange(attack),
     })).filter((attack) => attack.name);
   }
+  // Reaction and legendary text from the stat block, for the DM's prompts. Players never get these.
+  if (Array.isArray(item.reactionText) && item.reactionText.length) {
+    const entries = item.reactionText.slice(0, 4).map((entry) => ({ name: text(entry?.name, 60), text: text(entry?.text, 300) })).filter((entry) => entry.name);
+    if (entries.length) bits.reactionText = entries;
+  }
+  if (Array.isArray(item.legendText) && item.legendText.length) {
+    const entries = item.legendText.slice(0, 6).map((entry) => ({ name: text(entry?.name, 60), text: text(entry?.text, 200), cost: int(entry?.cost, 1, 1, 5) })).filter((entry) => entry.name);
+    if (entries.length) bits.legendText = entries;
+  }
   // The stat block this row came from, by name, so screens can look up speed and text instead of copying them.
   const ref = text(item.ref, 80);
   if (ref) bits.ref = ref;
@@ -172,7 +181,7 @@ export function advanceTurn(input, direction = 1, now = Date.now()) {
 export function playerOrder(input, viewer = "player") {
   const order = cleanOrder(input);
   const shown = order.combatants.filter((person) => !person.hidden || (viewer === "player" && person.seat)).map((person) => {
-    const { mods, attacks, legendary, lair, ref, ...rest } = person;
+    const { mods, attacks, legendary, lair, ref, reactionText, legendText, uses, ...rest } = person;
     return rest;
   });
   const activeHidden = order.activeId && !shown.some((person) => person.id === order.activeId);
