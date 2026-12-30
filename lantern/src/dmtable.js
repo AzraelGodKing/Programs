@@ -132,6 +132,14 @@ function paintState(room) {
   filled(document.getElementById("dm-safety-form"), "veils", (b.safety?.veils || []).join("\n"));
   const next = document.getElementById("dm-next-now");
   if (next) next.textContent = b.next ? `Players see: ${[b.next.label, b.next.at ? new Date(b.next.at).toLocaleString() : ""].filter(Boolean).join(", ")}` : "No next session is set.";
+  const keep = document.getElementById("dm-keep");
+  if (keep) keep.textContent = room.keep ? "Let it expire after 7 idle days" : "Keep this table";
+  const idle = document.getElementById("dm-idle-note");
+  if (idle) idle.textContent = room.keep
+    ? "This table is kept: a quiet week won't clear it. Save a copy on each player's screen is still their own backup."
+    : "A week of silence clears this shared table, unless you keep it (Table, then Keep this table). Save a copy on each player's screen is the copy that remains.";
+  const keepNow = document.getElementById("dm-keep-now");
+  if (keepNow) keepNow.textContent = room.keep ? "This table is kept. It is never deleted for being idle." : "This table is deleted after 7 days with no use.";
   const off = document.getElementById("dm-watch-off");
   if (off) off.hidden = !room.watch;
   const make = document.getElementById("dm-watch-make");
@@ -311,6 +319,10 @@ function onClick(event) {
   if (id === "dm-poll-leader") return void board({ op: "next", label: t.dataset.label, at: hooks.room()?.board?.next?.at || 0 }, "The poll result is the next session.");
   if (id === "dm-next-clear") return void board({ op: "next", label: "", at: 0 }, "No next session is set.");
   if (id === "dm-watch-make") return void watchLink();
+  if (id === "dm-keep") {
+    const on = !hooks.room()?.keep;
+    return void board({ op: "keep", on }, on ? "This table is kept. It won't be deleted for being idle." : "This table expires again after 7 idle days.");
+  }
   if (id === "dm-watch-off") {
     if (confirm("Turn the spectator link off? Everyone watching is shut out, and a new link is needed to watch again.")) void board({ op: "watch-off" }, "The spectator link is off.");
     return;

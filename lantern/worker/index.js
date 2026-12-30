@@ -64,7 +64,7 @@ export class Table extends DurableObject {
   }
 
   async alarm() {
-    await this.ctx.storage.deleteAll();
+    await this.room().expire();
   }
 }
 

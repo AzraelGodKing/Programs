@@ -375,6 +375,17 @@ export class TableRoom {
     return Boolean(meta && validToken(token) && meta.watchToken && token === meta.watchToken);
   }
 
+  /**
+   * The idle alarm: a table nobody has touched for a week is deleted, unless
+   * the DM marked it to keep. Returns whether it was deleted.
+   */
+  async expire() {
+    const meta = await this.storage.get("meta");
+    if (meta?.keep === true) return false;
+    await this.storage.deleteAll();
+    return true;
+  }
+
   async create() {
     if (await this.storage.get("meta")) return null;
     const now = Date.now();
@@ -497,6 +508,7 @@ export class TableRoom {
       combat: who.role === "watch" ? undefined : { ...combatFor(await this.storage.get("combat"), order, who), now: Date.now() },
       map,
       watch: who.role === "dm" ? Boolean((await this.storage.get("meta")).watchToken) : undefined,
+      keep: who.role === "dm" ? (await this.storage.get("meta")).keep === true : undefined,
       locked: false,
     };
   }
@@ -1149,6 +1161,15 @@ export class TableRoom {
       await this.storage.put("events", events);
       await this.storage.setAlarm(now + IDLE_MS);
       return { ok: true };
+    }
+    if (op === "keep") {
+      // A permanent table: the idle week no longer deletes it. Turning it off starts the week again.
+      if (who.role !== "dm") throw new TableError("Only the DM decides whether a table is kept.");
+      const meta = await this.storage.get("meta");
+      const keep = payload.on === true;
+      await this.storage.put("meta", { ...meta, keep });
+      await this.storage.setAlarm(now + IDLE_MS);
+      return { ok: true, keep };
     }
     if (op === "watch-link" || op === "watch-off") {
       if (who.role !== "dm") throw new TableError("Only the DM shares a spectator link.");

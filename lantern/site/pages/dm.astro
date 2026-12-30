@@ -71,7 +71,7 @@ import { dmPalette } from "../lib/palette.js";
             <div id="room-qr" class="room-qr" role="img" aria-label="QR code for the player link"></div>
           </div>
           <p id="room-secret" class="hint"></p>
-          <p class="hint">A week of silence clears this shared table. Save a copy on each player's screen is the copy that remains.</p>
+          <p class="hint" id="dm-idle-note">A week of silence clears this shared table, unless you keep it (Table, then Keep this table). Save a copy on each player's screen is the copy that remains.</p>
           <div class="dm-actions">
             <button type="button" class="btn" id="copy-code">Copy code</button>
             <button type="button" class="btn" id="copy-secret">Copy the DM secret</button>
@@ -648,6 +648,12 @@ import { dmPalette } from "../lib/palette.js";
       </form>
       <p id="dm-discord-status" class="hint" role="status"></p>
       <p class="hint">In Discord, open the channel's settings, then Integrations, then Webhooks, and copy the webhook address. It stays in this browser. The next session shows in each reader's own time zone, and the post cannot ping anyone.</p>
+    </details>
+    <details>
+      <summary>Keep this table</summary>
+      <p class="hint">A table nobody uses for 7 days is deleted. A kept table never is: the code, secret, order, map, quests and notes stay until you turn this off.</p>
+      <p id="dm-keep-now" class="hint" role="status"></p>
+      <button type="button" class="btn" id="dm-keep">Keep this table</button>
     </details>
     <details>
       <summary>Spectator link</summary>
