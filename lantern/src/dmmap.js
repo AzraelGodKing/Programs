@@ -3,6 +3,8 @@
 
 import { createMapView, shrinkImage } from "./battlemap.js";
 import { cellIndex, fogged, paintFog, TOKEN_KINDS } from "./mapgrid.js";
+import { sizeSquares } from "./distance.js";
+import { statBlock } from "./dmcombat.js";
 import { mapImage, postMap } from "./table.js";
 import { h } from "./dom.js";
 
@@ -45,6 +47,7 @@ function paintTokens(map) {
     h("span", { class: "hint" }, `${KIND_NAME[token.kind]}${token.seat ? `, ${token.seat} moves it` : ""}${token.hidden ? ", hidden" : fogged(map, token.x, token.y) && token.kind !== "pc" ? ", in the fog" : ""}`),
     h("button", { type: "button", class: "text-btn", "data-map-hide": token.id, "data-on": token.hidden ? "false" : "true" }, token.hidden ? "Show" : "Hide"),
     h("button", { type: "button", class: "text-btn", "data-map-size": token.id, "data-size": String(token.size >= 4 ? 1 : token.size + 1), title: "Medium, Large, Huge, Gargantuan" }, `Size ${token.size}`),
+    h("label", { class: "inline-field" }, ["Height ft", h("input", { type: "number", step: "5", min: "-500", max: "5000", value: String(token.elevation || 0), "aria-label": `${token.name} height in feet`, "data-map-elevation": token.id })]),
     h("button", { type: "button", class: "text-btn danger", "data-map-remove": token.id }, "Remove"),
   ])) : [h("p", { class: "empty" }, "No tokens yet. Add the party, the creatures in the order, or one by name.")]));
 }
@@ -62,6 +65,8 @@ function paint() {
   const now = document.getElementById("dm-map-now");
   if (now) now.textContent = local.on ? "Players and spectators see this map, without what the fog and Hide keep back." : "Only you see the map. Set it up, then show it.";
   for (const node of document.querySelectorAll("[data-map-tool]")) node.setAttribute("aria-pressed", node.dataset.mapTool === tool ? "true" : "false");
+  const diagonals = document.getElementById("dm-map-diagonals");
+  if (diagonals && document.activeElement !== diagonals) diagonals.value = local.diagonals || "5";
   const form = document.getElementById("dm-map-size");
   if (form && !form.contains(document.activeElement)) {
     form.elements.cols.value = local.cols;
@@ -86,7 +91,21 @@ function move(token, x, y) {
   if (!local || x < 0 || y < 0 || x >= local.cols || y >= local.rows) return;
   local = { ...local, tokens: local.tokens.map((item) => (item.id === token.id ? { ...item, x, y } : item)) };
   paint();
-  void send({ op: "token-move", id: token.id, x, y });
+  const kind = document.getElementById("dm-map-move-kind")?.value || "walk";
+  void send({ op: "token-move", id: token.id, x, y, kind }).then((result) => {
+    if (result?.moved) say(movedText(result.moved));
+  });
+}
+
+/** "Mira has moved 35 of 30 ft this turn." from the server's count and the row's speed. */
+function movedText(moved) {
+  const person = hooks.order()?.combatants.find((item) => item.id === moved.id);
+  if (!person) return "";
+  const speed = hooks.speed?.(person);
+  if (speed == null) return `${person.name} has moved ${moved.feet} ft this turn.`;
+  return moved.feet > speed
+    ? `${person.name} has moved ${moved.feet} of ${speed} ft, more than their speed. Dash, or move them back if that was a slip.`
+    : `${person.name} has moved ${moved.feet} of ${speed} ft this turn.`;
 }
 
 async function setImage(file) {
@@ -106,7 +125,8 @@ async function addFromOrder() {
   const fresh = (order?.combatants || []).filter((person) => !linked.has(person.id) && !have.has(person.name.toLowerCase()));
   if (!fresh.length) return say("Everyone in the order is already on the map.");
   for (const person of fresh) {
-    const added = await send({ op: "token-add", name: person.name, kind: person.seat ? "pc" : "foe", seat: person.seat || "", hidden: person.hidden === true, combatantId: person.id });
+    const size = person.seat ? 1 : sizeSquares(statBlock(person)?.size);
+    const added = await send({ op: "token-add", name: person.name, kind: person.seat ? "pc" : "foe", seat: person.seat || "", hidden: person.hidden === true, combatantId: person.id, size });
     if (!added) return;
   }
   say(`Added ${fresh.length} from the order.`);
@@ -139,7 +159,7 @@ function onClick(event) {
   }
 }
 
-/** hooks: code, token, room, order, status. */
+/** hooks: code, token, room, order, status, speed. */
 export function bootMap(next) {
   hooks = next;
   const module = document.getElementById("module-map");
@@ -171,6 +191,11 @@ export function bootMap(next) {
   });
   module.addEventListener("toggle", () => paintMapModule(hooks.room()));
   module.addEventListener("click", onClick);
+  module.addEventListener("change", (event) => {
+    const target = event.target;
+    if (target.dataset.mapElevation) void send({ op: "token-edit", id: target.dataset.mapElevation, elevation: Number(target.value) || 0 });
+    if (target.id === "dm-map-diagonals") void send({ op: "diagonals", diagonals: target.value }, target.value === "5105" ? "Diagonals count 5/10/5." : "Every diagonal is 5 ft.");
+  });
   mount.addEventListener("keydown", (event) => {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     const token = local?.tokens.find((item) => item.id === (event.target.dataset?.token || selected));

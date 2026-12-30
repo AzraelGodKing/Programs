@@ -21,7 +21,7 @@ import { BASE_LIST, COUNTER_CAP, counterFor, findOffer, formatCoin, parseCoin, s
 import { normalize } from "./store.js";
 import { DM_NAME, createRoom, describeSetup, fetchRoom, normalizeCode, postBoard, postOrder, postTalk, setShop } from "./table.js";
 import { bootLibrary } from "./dmlibrary.js";
-import { bootCombat, combatRowBits, combatTableChanged, stepTurn } from "./dmcombat.js";
+import { bootCombat, combatRowBits, combatTableChanged, rowSpeed, stepTurn } from "./dmcombat.js";
 import { asksTableChanged, bootAsks, paintAsks } from "./dmasks.js";
 import { glanceNodes, paintPacks } from "./dmparty.js";
 import { bootRewards, paintRewards, rewardsTableChanged } from "./dmrewards.js";
@@ -1273,7 +1273,7 @@ function boot() {
     },
   });
   bootRewards({ code: () => code, token: () => dmToken, room: () => lastRoom, status: setStatus, refresh });
-  bootMap({ code: () => code, token: () => dmToken, room: () => lastRoom, order: () => tableOrder });
+  bootMap({ code: () => code, token: () => dmToken, room: () => lastRoom, order: () => tableOrder, speed: rowSpeed });
   bootStory({
     code: () => code,
     token: () => dmToken,

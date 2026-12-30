@@ -136,3 +136,25 @@ test("old tables without fight state or links still load", async () => {
   await table.map(dm, { op: "show" });
   assert.equal((await table.view(dm)).map.tokens[0].combatantId, "x");
 });
+
+test("walking on your own turn counts against movement; teleports, shoves and other turns do not", async () => {
+  const { table, dm, ann, ids } = await fightRoom();
+  await table.map(dm, { op: "show" });
+  await table.map(dm, { op: "party" });
+  const mira = (await table.view(dm)).map.tokens.find((token) => token.seat === "Ann");
+  await table.map(ann.token, { op: "token-move", id: mira.id, x: mira.x, y: mira.y + 2 });
+  assert.equal((await table.view(dm)).combat.moved[ids.Mira], undefined, "before the fight starts nothing counts");
+  await step(table, dm);
+  const walked = await table.map(ann.token, { op: "token-move", id: mira.id, x: mira.x + 3, y: mira.y + 2 });
+  assert.deepEqual(walked.moved, { id: ids.Mira, feet: 15 });
+  await table.map(dm, { op: "token-move", id: mira.id, x: mira.x + 9, y: mira.y + 2, kind: "teleport" });
+  await table.map(ann.token, { op: "token-move", id: mira.id, x: mira.x + 9, y: mira.y + 4, kind: "forced" });
+  assert.equal((await table.view(ann.token)).combat.moved[ids.Mira], 25, "a player cannot call their own move forced");
+  await table.combat(dm, { op: "move-set", id: ids.Mira, feet: 10 });
+  assert.equal((await table.view(dm)).combat.moved[ids.Mira], 10);
+  await table.board(ann.token, { op: "end-turn" });
+  await table.map(dm, { op: "token-move", id: mira.id, x: 0, y: 0 });
+  assert.equal((await table.view(dm)).combat.moved[ids.Mira], 10, "moving off your turn does not count");
+  for (let turn = 0; turn < 4; turn += 1) await step(table, dm);
+  assert.equal((await table.view(dm)).combat.moved[ids.Mira], undefined, "a new turn starts at 0");
+});

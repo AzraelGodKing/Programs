@@ -108,7 +108,7 @@ test("Library monsters bring their attacks and legendary actions", () => {
     { name: "Scimitar.", text: "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage." },
     { name: "Nimble Escape", text: "The goblin can take the Disengage or Hide action." },
   ]);
-  assert.deepEqual(attacks, [{ name: "Scimitar", hit: 4, damage: "1d6+2" }]);
+  assert.deepEqual(attacks, [{ name: "Scimitar", hit: 4, damage: "1d6+2", reach: 5 }]);
   const dragon = fromLibrary({ name: "Dragon", ac: 19, hp: 200, cr: "17", scores: { dex: 10, con: 25 }, actions: [], legendary: [{ name: "", text: "The dragon can take 3 legendary actions." }] });
   assert.equal(dragon.legendary, 3);
   assert.equal(dragon.mods.con, 7);

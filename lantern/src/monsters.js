@@ -2,43 +2,60 @@
 // Numbers are from the System Reference Document 5.1 by Wizards of the Coast,
 // used under the Creative Commons Attribution 4.0 license.
 
+import { parseReachRange, walkSpeed } from "./distance.js";
+
+// Each attack is [name, to hit, damage, reach and range]: "5" is reach 5 ft,
+// "80/320" is range 80/320 ft, and "5,20/60" is a melee or thrown weapon.
+const reachRange = (spec = "") => {
+  const out = {};
+  for (const part of String(spec).split(",").filter(Boolean)) {
+    if (part.includes("/")) {
+      const [range, long] = part.split("/").map(Number);
+      Object.assign(out, { range, long });
+    } else out.reach = Number(part);
+  }
+  return out;
+};
+
 const M = (name, cr, ac, hp, mods, attacks, extra = {}) => ({
   name,
   cr,
   ac,
   hp,
   mods: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((id, index) => [id, mods[index]])),
-  attacks: attacks.map(([attack, hit, damage]) => ({ name: attack, hit, damage })),
+  attacks: attacks.map(([attack, hit, damage, spec]) => ({ name: attack, hit, damage, ...reachRange(spec) })),
+  speed: 30,
+  size: "Medium",
   ...extra,
 });
 
 export const SRD_MONSTERS = [
-  M("Giant rat", "1/8", 12, 7, [-2, 2, 0, -4, 0, -3], [["Bite", 4, "1d4+2"]]),
-  M("Kobold", "1/8", 12, 5, [-2, 2, -1, -1, -2, -1], [["Dagger", 4, "1d4+2"], ["Sling", 4, "1d4+2"]]),
-  M("Bandit", "1/8", 12, 11, [0, 1, 1, 0, 0, 0], [["Scimitar", 3, "1d6+1"], ["Light crossbow", 3, "1d8+1"]]),
-  M("Cultist", "1/8", 12, 9, [0, 1, 0, 0, 0, 0], [["Scimitar", 3, "1d6+1"]]),
-  M("Guard", "1/8", 16, 11, [1, 1, 1, 0, 0, -1], [["Spear", 3, "1d6+1"]]),
-  M("Goblin", "1/4", 15, 7, [-1, 2, 0, 0, -1, -1], [["Scimitar", 4, "1d6+2"], ["Shortbow", 4, "1d6+2"]]),
-  M("Skeleton", "1/4", 13, 13, [0, 2, 2, -2, -1, -3], [["Shortsword", 4, "1d6+2"], ["Shortbow", 4, "1d6+2"]]),
-  M("Zombie", "1/4", 8, 22, [1, -2, 3, -4, -2, -3], [["Slam", 3, "1d6+1"]]),
-  M("Wolf", "1/4", 13, 11, [1, 2, 1, -4, 1, -2], [["Bite", 4, "2d4+2"]]),
-  M("Orc", "1/2", 13, 15, [3, 1, 3, -2, 0, 0], [["Greataxe", 5, "1d12+3"], ["Javelin", 5, "1d6+3"]]),
-  M("Hobgoblin", "1/2", 18, 11, [1, 1, 1, 0, 0, -1], [["Longsword", 3, "1d8+1"], ["Longbow", 3, "1d8+1"]]),
-  M("Gnoll", "1/2", 15, 22, [2, 1, 0, -2, 0, -2], [["Bite", 4, "1d4+2"], ["Spear", 4, "1d6+2"]]),
-  M("Thug", "1/2", 11, 32, [2, 0, 2, 0, 0, 0], [["Mace", 4, "1d6+2"]]),
-  M("Bugbear", "1", 16, 27, [2, 2, 1, -1, 0, -1], [["Morningstar", 4, "2d8+2"]]),
-  M("Dire wolf", "1", 14, 37, [3, 2, 2, -4, 1, -2], [["Bite", 5, "2d6+3"]]),
-  M("Ghoul", "1", 12, 22, [1, 2, 0, -2, 0, -2], [["Claws", 4, "2d4+2"], ["Bite", 2, "2d6+2"]]),
-  M("Giant spider", "1", 14, 26, [2, 3, 1, -4, 0, -3], [["Bite", 5, "1d8+3"]]),
-  M("Ogre", "2", 11, 59, [4, -1, 3, -3, -2, -2], [["Greatclub", 6, "2d8+4"], ["Javelin", 6, "2d6+4"]]),
-  M("Bandit captain", "2", 15, 65, [2, 3, 2, 2, 0, 2], [["Scimitar", 5, "1d6+3"], ["Dagger", 5, "1d4+3"]]),
-  M("Gelatinous cube", "2", 6, 84, [2, -4, 5, -5, -4, -5], [["Pseudopod", 4, "3d6"]]),
-  M("Owlbear", "3", 13, 59, [4, 1, 3, -4, 1, -2], [["Beak", 7, "1d10+5"], ["Claws", 7, "2d8+5"]]),
-  M("Minotaur", "3", 14, 76, [4, 0, 3, -2, 3, -1], [["Greataxe", 6, "2d12+4"], ["Gore", 6, "2d8+4"]]),
-  M("Troll", "5", 15, 84, [4, 1, 5, -2, -1, -2], [["Claw", 7, "2d6+4"], ["Bite", 7, "1d6+4"]]),
-  M("Hill giant", "5", 13, 105, [5, -1, 4, -3, -1, -2], [["Greatclub", 8, "3d8+5"], ["Rock", 8, "3d10+5"]]),
-  M("Young red dragon", "10", 18, 178, [6, 0, 5, 2, 0, 4], [["Bite", 10, "2d10+6"], ["Claw", 10, "2d6+6"]], { legendary: 0 }),
-  M("Adult red dragon", "17", 19, 256, [8, 0, 7, 3, 1, 5], [["Bite", 14, "2d10+8"], ["Claw", 14, "2d6+8"], ["Tail", 14, "2d8+8"]], { legendary: 3, lair: true }),
+  M("Giant rat", "1/8", 12, 7, [-2, 2, 0, -4, 0, -3], [["Bite", 4, "1d4+2", "5"]], { size: "Small" }),
+  M("Kobold", "1/8", 12, 5, [-2, 2, -1, -1, -2, -1], [["Dagger", 4, "1d4+2", "5,20/60"], ["Sling", 4, "1d4+2", "30/120"]], { size: "Small" }),
+  M("Bandit", "1/8", 12, 11, [0, 1, 1, 0, 0, 0], [["Scimitar", 3, "1d6+1", "5"], ["Light crossbow", 3, "1d8+1", "80/320"]]),
+  M("Cultist", "1/8", 12, 9, [0, 1, 0, 0, 0, 0], [["Scimitar", 3, "1d6+1", "5"]]),
+  M("Guard", "1/8", 16, 11, [1, 1, 1, 0, 0, -1], [["Spear", 3, "1d6+1", "5,20/60"]]),
+  M("Goblin", "1/4", 15, 7, [-1, 2, 0, 0, -1, -1], [["Scimitar", 4, "1d6+2", "5"], ["Shortbow", 4, "1d6+2", "80/320"]], { size: "Small" }),
+  M("Skeleton", "1/4", 13, 13, [0, 2, 2, -2, -1, -3], [["Shortsword", 4, "1d6+2", "5"], ["Shortbow", 4, "1d6+2", "80/320"]]),
+  M("Zombie", "1/4", 8, 22, [1, -2, 3, -4, -2, -3], [["Slam", 3, "1d6+1", "5"]], { speed: 20 }),
+  M("Wolf", "1/4", 13, 11, [1, 2, 1, -4, 1, -2], [["Bite", 4, "2d4+2", "5"]], { speed: 40 }),
+  M("Orc", "1/2", 13, 15, [3, 1, 3, -2, 0, 0], [["Greataxe", 5, "1d12+3", "5"], ["Javelin", 5, "1d6+3", "5,30/120"]]),
+  M("Hobgoblin", "1/2", 18, 11, [1, 1, 1, 0, 0, -1], [["Longsword", 3, "1d8+1", "5"], ["Longbow", 3, "1d8+1", "150/600"]]),
+  M("Gnoll", "1/2", 15, 22, [2, 1, 0, -2, 0, -2], [["Bite", 4, "1d4+2", "5"], ["Spear", 4, "1d6+2", "5,20/60"]]),
+  M("Thug", "1/2", 11, 32, [2, 0, 2, 0, 0, 0], [["Mace", 4, "1d6+2", "5"]]),
+  M("Bugbear", "1", 16, 27, [2, 2, 1, -1, 0, -1], [["Morningstar", 4, "2d8+2", "5"]]),
+  M("Dire wolf", "1", 14, 37, [3, 2, 2, -4, 1, -2], [["Bite", 5, "2d6+3", "5"]], { speed: 50, size: "Large" }),
+  M("Ghoul", "1", 12, 22, [1, 2, 0, -2, 0, -2], [["Claws", 4, "2d4+2", "5"], ["Bite", 2, "2d6+2", "5"]]),
+  M("Giant spider", "1", 14, 26, [2, 3, 1, -4, 0, -3], [["Bite", 5, "1d8+3", "5"]], { size: "Large" }),
+  M("Ogre", "2", 11, 59, [4, -1, 3, -3, -2, -2], [["Greatclub", 6, "2d8+4", "5"], ["Javelin", 6, "2d6+4", "5,30/120"]], { speed: 40, size: "Large" }),
+  M("Bandit captain", "2", 15, 65, [2, 3, 2, 2, 0, 2], [["Scimitar", 5, "1d6+3", "5"], ["Dagger", 5, "1d4+3", "5,20/60"]]),
+  M("Gelatinous cube", "2", 6, 84, [2, -4, 5, -5, -4, -5], [["Pseudopod", 4, "3d6", "5"]], { speed: 15, size: "Large" }),
+  M("Owlbear", "3", 13, 59, [4, 1, 3, -4, 1, -2], [["Beak", 7, "1d10+5", "5"], ["Claws", 7, "2d8+5", "5"]], { speed: 40, size: "Large" }),
+  M("Minotaur", "3", 14, 76, [4, 0, 3, -2, 3, -1], [["Greataxe", 6, "2d12+4", "5"], ["Gore", 6, "2d8+4", "5"]], { speed: 40, size: "Large" }),
+  M("Troll", "5", 15, 84, [4, 1, 5, -2, -1, -2], [["Claw", 7, "2d6+4", "5"], ["Bite", 7, "1d6+4", "5"]], { size: "Large" }),
+  M("Hill giant", "5", 13, 105, [5, -1, 4, -3, -1, -2], [["Greatclub", 8, "3d8+5", "10"], ["Rock", 8, "3d10+5", "60/240"]], { speed: 40, size: "Huge" }),
+  M("Young red dragon", "10", 18, 178, [6, 0, 5, 2, 0, 4], [["Bite", 10, "2d10+6", "10"], ["Claw", 10, "2d6+6", "5"]], { legendary: 0, speed: 40, size: "Large" }),
+  M("Adult red dragon", "17", 19, 256, [8, 0, 7, 3, 1, 5], [["Bite", 14, "2d10+8", "10"], ["Claw", 14, "2d6+8", "5"], ["Tail", 14, "2d8+8", "15"]], { legendary: 3, lair: true, speed: 40, size: "Huge" }),
 ];
 
 const MOD = (score) => Math.floor((Number(score) - 10) / 2);
@@ -55,6 +72,7 @@ export function attacksFromActions(actions) {
       name: String(action.name || "Attack").replace(/\.$/, "").slice(0, 40),
       hit: Number(hit[1].replace(/\s+/g, "")),
       damage: damage[1].replace(/\s+/g, ""),
+      ...parseReachRange(body),
     });
     if (attacks.length >= 4) break;
   }
@@ -74,6 +92,8 @@ export function fromLibrary(monster) {
     mods: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((id) => [id, MOD(scores[id] ?? 10)])),
     attacks: attacksFromActions(monster.actions),
     legendary: legendCount ? Number(legendCount[1]) : (monster?.legendary?.length ? 3 : 0),
+    speed: walkSpeed(monster?.speed),
+    size: monster?.size || "Medium",
   };
 }
 
@@ -108,6 +128,7 @@ export function monsterRows(monster, { count = 1, hidden = false, shared = true,
       order: sequence,
       mods: { ...monster.mods },
       attacks: monster.attacks.map((attack) => ({ ...attack })),
+      ref: monster.name,
       ...(hidden ? { hidden: true } : {}),
       ...(monster.legendary ? { legendary: { max: monster.legendary, used: 0 } } : {}),
       ...(monster.lair && index === 0 ? { lair: true } : {}),

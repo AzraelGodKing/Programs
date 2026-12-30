@@ -13,7 +13,16 @@ export function incapacitated(person) {
 }
 
 export function blankCombat() {
-  return { reactions: {} };
+  return { reactions: {}, moved: {} };
+}
+
+function cleanMoved(value) {
+  const out = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [id, feet] of Object.entries(value).slice(0, 48)) {
+    if (/^[A-Za-z0-9-]{1,80}$/.test(id) && Number.isInteger(feet) && feet > 0) out[id] = Math.min(feet, 9999);
+  }
+  return out;
 }
 
 function cleanReactions(value) {
@@ -29,7 +38,7 @@ function cleanReactions(value) {
 
 export function cleanCombat(raw) {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  return { ...blankCombat(), reactions: cleanReactions(source.reactions) };
+  return { ...blankCombat(), reactions: cleanReactions(source.reactions), moved: cleanMoved(source.moved) };
 }
 
 /**
@@ -43,10 +52,14 @@ export function followOrder(combatInput, order) {
   if (!order.started) return blankCombat();
   const ids = new Set(order.combatants.map((person) => person.id));
   for (const id of Object.keys(combat.reactions)) if (!ids.has(id)) delete combat.reactions[id];
+  for (const id of Object.keys(combat.moved)) if (!ids.has(id)) delete combat.moved[id];
   const active = order.activeId;
   if (active && ids.has(active)) {
     const record = combat.reactions[active];
-    if (!record || order.round > record.reset) combat.reactions[active] = { used: false, reset: order.round };
+    if (!record || order.round > record.reset) {
+      combat.reactions[active] = { used: false, reset: order.round };
+      delete combat.moved[active];
+    }
   }
   return combat;
 }
@@ -63,14 +76,25 @@ export function setReaction(combatInput, id, used) {
   return combat;
 }
 
+/** Adds walked feet to a row this turn, or sets them when the DM says so. */
+export function addMoved(combatInput, id, feet, set = false) {
+  const combat = cleanCombat(combatInput);
+  const total = Math.max(0, Math.min(9999, Math.floor((set ? 0 : combat.moved[id] || 0) + feet)));
+  if (total) combat.moved[id] = total;
+  else delete combat.moved[id];
+  return combat;
+}
+
 /** What one viewer gets: the DM sees every row, a player their own rows, a spectator nothing. */
 export function combatFor(combatInput, order, who) {
   const combat = cleanCombat(combatInput);
-  if (who?.role === "dm") {
-    return { reactions: Object.fromEntries(order.combatants.map((person) => [person.id, reactionUsed(combat, person.id)])) };
-  }
-  if (who?.role !== "player") return null;
-  const name = String(who.name || "").toLowerCase();
-  const mine = order.combatants.filter((person) => (person.seat || "").toLowerCase() === name);
-  return { reactions: Object.fromEntries(mine.map((person) => [person.id, reactionUsed(combat, person.id)])) };
+  let rows = order.combatants;
+  if (who?.role === "player") {
+    const name = String(who.name || "").toLowerCase();
+    rows = rows.filter((person) => (person.seat || "").toLowerCase() === name);
+  } else if (who?.role !== "dm") return null;
+  return {
+    reactions: Object.fromEntries(rows.map((person) => [person.id, reactionUsed(combat, person.id)])),
+    moved: Object.fromEntries(rows.filter((person) => combat.moved[person.id]).map((person) => [person.id, combat.moved[person.id]])),
+  };
 }

@@ -4,7 +4,8 @@ import { advanceTurn, blankDeath, blankOrder, cleanOrder, playerOrder } from "..
 import { MARKS } from "../src/marks.js";
 import { DM_NAME, REACTIONS } from "../src/names.js";
 import { TOKEN_CAP, cleanMap, cleanToken, fogged, freeCell, linkTokens, mapFor, paintFog, resizeMap, setHidden } from "../src/mapgrid.js";
-import { cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction } from "../src/combatstate.js";
+import { addMoved, cleanCombat, combatFor, followOrder, incapacitated, reactionUsed, setReaction } from "../src/combatstate.js";
+import { moveFeet } from "../src/distance.js";
 import { discordRecap, validWebhook } from "../src/recap.js";
 import { cleanRollSettings, finishD100, flipCoin, rollLine, startRoll, stopCoin } from "../src/abilityroll.js";
 
@@ -185,6 +186,8 @@ const GIFT_CAP = 40;
 const HANDOUT_CAP = 12;
 const HANDOUT_IMAGE_CHARS = 120_000;
 const MAP_IMAGE_CHARS = 280_000;
+/** How a token moved. Walking and Disengage spend movement; a teleport or a shove does not. */
+const MOVE_KINDS = ["walk", "disengage", "teleport", "forced"];
 
 /** What one viewer may see of the board. Hidden quests and glossary entries, and other people's gifts and handouts, stay with the DM. */
 function boardFor(board, who) {
@@ -508,6 +511,7 @@ export class TableRoom {
       if (!found) throw new TableError("That token is gone.");
       return found;
     };
+    let moved = null;
     if (op === "token-move") {
       const piece = find();
       const { x, y } = payload;
@@ -516,13 +520,32 @@ export class TableRoom {
         if (!map.on || (piece.seat || "").toLowerCase() !== who.name.toLowerCase()) throw new TableError("Move your own token.");
         if (fogged(map, x, y)) throw new TableError("You cannot see that far yet.");
       }
+      // Only the DM can call a move forced or a teleport; those do not spend movement.
+      const kind = MOVE_KINDS.includes(payload.kind) && (who.role === "dm" || payload.kind !== "forced") ? payload.kind : "walk";
+      const before = { x: piece.x, y: piece.y, elevation: piece.elevation || 0 };
       piece.x = x;
       piece.y = y;
+      if (payload.elevation !== undefined) {
+        const next = cleanToken({ ...piece, elevation: payload.elevation }, map.cols, map.rows);
+        if (next.elevation) piece.elevation = next.elevation;
+        else delete piece.elevation;
+      }
+      const row = order.started && piece.combatantId === order.activeId ? piece.combatantId : "";
+      if (row && (kind === "walk" || kind === "disengage")) {
+        const feet = moveFeet(before, piece, map.diagonals);
+        let combat = followOrder(await this.storage.get("combat"), order);
+        combat = addMoved(combat, row, feet);
+        await this.storage.put("combat", combat);
+        moved = { id: row, feet: combat.moved[row] || 0 };
+      }
     } else {
       if (who.role !== "dm") throw new TableError("Only the DM draws the map.");
       switch (op) {
         case "show":
           map.on = payload.on !== false;
+          break;
+        case "diagonals":
+          map.diagonals = payload.diagonals === "5105" ? "5105" : "5";
           break;
         case "size":
           map = resizeMap(map, payload.cols, payload.rows);
@@ -559,7 +582,7 @@ export class TableRoom {
         }
         case "token-edit": {
           const piece = find();
-          const next = cleanToken({ ...piece, ...(typeof payload.name === "string" ? { name: payload.name } : {}), ...(payload.size ? { size: payload.size } : {}) }, map.cols, map.rows);
+          const next = cleanToken({ ...piece, ...(typeof payload.name === "string" ? { name: payload.name } : {}), ...(payload.size ? { size: payload.size } : {}), ...(payload.elevation !== undefined ? { elevation: payload.elevation } : {}) }, map.cols, map.rows);
           if (!next) throw new TableError("Name the token.");
           map.tokens = map.tokens.map((item) => (item.id === piece.id ? next : item));
           if (typeof payload.hidden === "boolean") ({ map, order } = setHidden(map, order, { tokenId: piece.id }, payload.hidden));
@@ -582,7 +605,7 @@ export class TableRoom {
     }
     const saved = await this.commitOrder(order, map);
     await this.storage.setAlarm(now + IDLE_MS);
-    return { ok: true, map: mapFor(saved.map, who), ...(who.role === "dm" ? { order: saved.order } : {}) };
+    return { ok: true, map: mapFor(saved.map, who), ...(moved ? { moved } : {}), ...(who.role === "dm" ? { order: saved.order } : {}) };
   }
 
   /**
@@ -630,6 +653,13 @@ export class TableRoom {
         if (who.role !== "dm") throw new TableError("Only the DM resets a reaction.");
         if (!order.combatants.some((person) => person.id === payload.id)) throw new TableError("That row is gone.");
         await this.storage.put("combat", setReaction(combat, payload.id, payload.used === true));
+        return reply();
+      }
+      case "move-set": {
+        if (who.role !== "dm") throw new TableError("Only the DM changes movement.");
+        if (!order.combatants.some((person) => person.id === payload.id)) throw new TableError("That row is gone.");
+        const feet = Number.isInteger(payload.feet) ? payload.feet : 0;
+        await this.storage.put("combat", addMoved(combat, payload.id, feet, true));
         return reply();
       }
       case "hide": {

@@ -39,6 +39,7 @@ import {
   skillHint,
   stepPointBuy,
   suggestedHp,
+  characterSpeed,
 } from "./character.js";
 import { facesLabel, formula, roll, STANDARD_SIDES } from "./dice.js";
 import { D100_BASE, D100_MAX, ROLL_MODES, ROLL_MODE_IDS, checkD100, cleanRollSettings, findRollMode, rollLine } from "./abilityroll.js";
@@ -113,7 +114,9 @@ import {
   tickResource,
   tickSlot,
   toggleAttune,
+  weaponReach,
 } from "./extras.js";
+import { BAND_TEXT, parseReachRange, reachRangeText, targetOptions, tokenOf, distanceFeet } from "./distance.js";
 import { armorClass } from "./armor.js";
 import { blankDeath, cleanDeath, cleanOrder, sortOrder } from "./order.js";
 import { DM_NAME, SOLO_ROOM, fetchRoom, joinRoom, loadSeat, normalizeCode, postBoard, postBuyback, postCombat, postInitiative, postTalk, postVitals, pushTable, rollSummary, saveSeat, sharedSnapshot } from "./table.js";
@@ -3659,7 +3662,7 @@ function renderMacros() {
       `${macro.label}${macro.hit ? ` ${macro.hit.replace(/^1d20/, "")}` : ""}${macro.damage ? ` · ${macro.damage}` : ""}`))
     : [h("p", { class: "hint" }, "Save the rolls you make every fight, like an attack and its damage, and they wait here as one tap.")]));
   list.replaceChildren(...macros.map((macro) => h("div", { class: "gear-row" }, [
-    h("span", {}, `${macro.label}: ${[macro.hit && `to hit ${macro.hit}`, macro.damage && `damage ${macro.damage}`, macro.ammo && "uses ammo"].filter(Boolean).join(", ")}`),
+    h("span", {}, `${macro.label}: ${[macro.hit && `to hit ${macro.hit}`, macro.damage && `damage ${macro.damage}`, reachRangeText(macro), macro.ammo && "uses ammo"].filter(Boolean).join(", ")}`),
     h("button", { type: "button", class: "text-btn", "data-action": "remove-macro", "data-id": macro.id }, "Remove"),
   ])));
 }
@@ -3674,7 +3677,10 @@ function addMacro(form) {
   if (!hit && !damage) return showError("macro", "Give it a to hit or a damage roll.");
   if (extras().macros.length >= MACRO_CAP) return showError("macro", `Twelve saved rolls is the most.`);
   showError("macro", "");
-  const next = { ...extras(), macros: [...extras().macros, { id: uid().replace(/[^A-Za-z0-9_-]/g, ""), label, hit, damage, ammo: form.elements.ammo.checked }] };
+  const reach = form.elements.reach?.value.trim() ? parseReachRange(`reach ${form.elements.reach.value.trim()} ft`) : {};
+  const range = form.elements.range?.value.trim() ? parseReachRange(`range ${form.elements.range.value.trim()} ft`) : {};
+  const known = reach.reach || range.range ? { ...reach, ...range } : weaponReach(label);
+  const next = { ...extras(), macros: [...extras().macros, { id: uid().replace(/[^A-Za-z0-9_-]/g, ""), label, hit, damage, ammo: form.elements.ammo.checked, ...known }] };
   form.reset();
   state.character.extras = cleanExtras(next);
   persist(`Saved a roll: ${label}.`);
@@ -3694,7 +3700,15 @@ function runMacro(id) {
   if (macro.ammo && !fireAmmo()) return;
   const hit = parseFormula(macro.hit);
   if (hit) {
-    const result = performRoll({ ...hit, mode: state.dice.mode, purpose: `${macro.label} attack`, target: currentTarget(), secret: secretChecked() });
+    const aim = aimFor(macro);
+    const note = document.getElementById("target-range");
+    let mode = state.dice.mode;
+    if (aim && note) {
+      note.textContent = [aim.feet != null ? `${aim.name} is ${aim.feet} ft away` : "", BAND_TEXT[aim.band], aim.disadvantage.length ? `disadvantage: ${aim.disadvantage.join(", ")}` : ""].filter(Boolean).join(", ");
+    } else if (note) note.textContent = "";
+    // The map proposes disadvantage; a roll you already set to advantage or disadvantage stays yours.
+    if (aim?.disadvantage.length && mode === "normal") mode = "disadvantage";
+    const result = performRoll({ ...hit, mode, purpose: `${macro.label} attack${mode !== state.dice.mode ? ` (disadvantage: ${aim.disadvantage.join(", ")})` : ""}`.slice(0, 60), target: currentTarget(), secret: secretChecked() });
     if (macro.damage) {
       pendingDamage = { macro, crit: result.tag === "natural-20" };
       paintAfterRoll();
@@ -3715,6 +3729,13 @@ function rollMacroDamage() {
   performRoll({ ...dice, mode: "normal", purpose: `${macro.label} damage${crit ? " (critical)" : ""}`, target: currentTarget(), secret: secretChecked(), help: false });
 }
 
+/** My row and the map, when the table has both. Distance needs a linked token on each side. */
+function myPlace() {
+  if (!atSharedTable() || !sharedOrder) return { me: null, map: null };
+  const me = sharedOrder.combatants.find(isMine) || null;
+  return { me, map: lastRoom?.map || null };
+}
+
 function paintTargets2() {
   const field = document.getElementById("target-field");
   const select = document.getElementById("roll-target");
@@ -3723,9 +3744,28 @@ function paintTargets2() {
     .filter((person) => person.name !== state.character.name);
   field.hidden = people.length === 0;
   const current = select.value;
+  const { me, map } = myPlace();
+  const from = tokenOf(map, me);
+  const feetTo = (name) => {
+    const person = people.find((item) => item.name === name);
+    const token = tokenOf(map, person);
+    return from && token ? distanceFeet(from, token, map.diagonals) : null;
+  };
   const names = [...new Set(people.map((person) => person.name))];
-  select.replaceChildren(h("option", { value: "" }, "No target"), ...names.map((name) => h("option", { value: name }, name)));
+  select.replaceChildren(h("option", { value: "" }, "No target"), ...names.map((name) => {
+    const feet = feetTo(name);
+    return h("option", { value: name }, feet == null ? name : `${name} · ${feet} ft`);
+  }));
   if (names.includes(current)) select.value = current;
+}
+
+/** For an attack at the chosen target: how far, in range or not, and any disadvantage the map sees. */
+function aimFor(macro) {
+  const name = currentTarget();
+  const { me, map } = myPlace();
+  if (!name || !me || !sharedOrder) return null;
+  const option = targetOptions({ attacker: me, attack: macro, order: sharedOrder, map, rule: map?.diagonals, hiddenHeroes: true }).find((item) => item.name === name);
+  return option || null;
 }
 
 // --- Pack: portrait, color, damage and healing, conditions, abilities, resources, slots.
@@ -4349,6 +4389,7 @@ function paintTurnHelper() {
         h("button", { type: "button", class: "btn", "data-action": "use-reaction", disabled: reacted ? "disabled" : null }, reacted ? "Reaction used" : "Use your reaction"),
         facts.mine ? h("button", { type: "button", class: "btn primary", "data-action": "end-turn" }, "End turn") : null,
       ])) : null,
+      facts.mine && atSharedTable() ? movementNote(facts) : null,
     ]));
   }
   if (strip) {
@@ -4384,6 +4425,15 @@ function useEconomy(id) {
   turn.used[id] = !turn.used[id];
   saveTurn(turn);
   paintTurnHelper();
+}
+
+/** "Moved 20 of 30 ft." from the server's count; over your speed is a warning, never a block. */
+function movementNote(facts) {
+  const mine = facts.list.find(isMine);
+  const moved = mine ? lastRoom?.combat?.moved?.[mine.id] || 0 : 0;
+  const speed = characterSpeed(state.character);
+  if (speed == null) return moved ? h("p", { class: "hint" }, `Moved ${moved} ft.`) : null;
+  return h("p", { class: moved > speed ? "hint warn" : "hint" }, moved > speed ? `Moved ${moved} of ${speed} ft: more than your speed. Ask the DM if you Dashed.` : `Moved ${moved} of ${speed} ft.`);
 }
 
 async function useReaction() {

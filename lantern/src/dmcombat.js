@@ -1,7 +1,8 @@
 // DM screen: monster quick-add, hidden rows, attacks, damage across rows,
 // timed conditions, legendary and lair reminders, the turn timer, and Delay.
 
-import { ABILITIES, askBonus } from "./character.js";
+import { ABILITIES, askBonus, characterSpeed } from "./character.js";
+import { BAND_TEXT, reachRangeText, targetOptions, targetText, walkSpeed } from "./distance.js";
 import { applyAreaDamage, delayTurn, turnTimerText } from "./combat.js";
 import { roll } from "./dice.js";
 import { critDamage, concentrationDc, formulaText, parseFormula } from "./extras.js";
@@ -15,6 +16,10 @@ import { h } from "./dom.js";
 const LOG_CAP = 30;
 const LOG_KEY = "lantern.dm.rolls";
 const picked = new Set();
+let aiming = null;
+// What the DM has typed into the target picker, so a poll that repaints the rows keeps it.
+let aimDraft = {};
+let showHiddenHeroes = false;
 let hooks = null;
 let log = [];
 
@@ -91,6 +96,57 @@ function rowBonus(person, ability, save = true) {
   return person?.mods?.[ability] ?? 0;
 }
 
+/** The stat block a row came from: the Library first, then the SRD list. */
+export function statBlock(person) {
+  const name = (person?.ref || "").toLowerCase();
+  if (!name) return null;
+  const library = libraryMonsters().find((monster) => monster.name.toLowerCase() === name);
+  if (library) return { ...fromLibrary(library), speedText: library.speed || "" };
+  return SRD_MONSTERS.find((monster) => monster.name.toLowerCase() === name) || null;
+}
+
+/** Walking speed for any row: the player's sheet, or the stat block. Unknown is null. */
+export function rowSpeed(person) {
+  const character = seatCharacter(person);
+  if (character) return characterSpeed(character);
+  return walkSpeed(statBlock(person)?.speed);
+}
+
+function movementLine(person) {
+  const room = hooks?.room();
+  const moved = room?.combat?.moved?.[person.id] || 0;
+  const speed = rowSpeed(person);
+  if (!moved && hooks.getOrder().activeId !== person.id) return null;
+  const over = speed != null && moved > speed;
+  return h("div", { class: "combat-move" }, [
+    h("span", { class: over ? "tag warn-tag" : "hint" }, speed != null ? `Moved ${moved} of ${speed} ft${over ? ", over speed" : ""}` : `Moved ${moved} ft`),
+    h("input", { type: "number", min: "0", max: "999", step: "5", value: String(moved), "aria-label": `Feet ${person.name} has moved this turn`, "data-combat-moved": person.id }),
+  ]);
+}
+
+/** The target picker for one attack: distance, reach or range, disadvantage, and dice you can type. */
+function aimPanel(person, attack) {
+  const room = hooks.room();
+  const options = targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: showHiddenHeroes });
+  return h("form", { class: "combat-aim", "data-combat-aim": person.id }, [
+    h("p", { class: "hint" }, `${attack.name}${reachRangeText(attack) ? `, ${reachRangeText(attack)}` : ""}. Leave the dice empty to roll here, or type what you rolled.`),
+    h("label", {}, ["Target", h("select", { name: "target" }, [
+      h("option", { value: "" }, "No target"),
+      ...options.map((option) => h("option", { value: option.id, selected: aimDraft.target === option.id ? "selected" : null }, targetText(option))),
+    ])]),
+    h("label", { class: "check" }, [h("input", { type: "checkbox", name: "hiddenHeroes", checked: showHiddenHeroes ? "checked" : null }), "Include hidden heroes"]),
+    h("label", {}, ["d20", h("input", { type: "number", name: "die", min: "1", max: "20", inputmode: "numeric", placeholder: "roll", value: aimDraft.die || null })]),
+    h("label", {}, ["Damage", h("input", { type: "number", name: "damage", min: "0", max: "999", inputmode: "numeric", placeholder: "roll", value: aimDraft.damage || null })]),
+    h("label", {}, ["Roll with", h("select", { name: "mode" }, [
+      ["auto", "What the map says"], ["normal", "Normal"], ["advantage", "Advantage"], ["disadvantage", "Disadvantage"],
+    ].map(([value, label]) => h("option", { value, selected: (aimDraft.mode || "auto") === value ? "selected" : null }, label)))]),
+    h("div", { class: "turn-actions" }, [
+      h("button", { type: "submit", class: "btn primary" }, "Attack"),
+      h("button", { type: "button", class: "text-btn", "data-combat-aim-cancel": "1" }, "Cancel"),
+    ]),
+  ]);
+}
+
 /** Extra controls on one order row for the DM. */
 export function combatRowBits(person) {
   const monster = !person.seat;
@@ -112,8 +168,13 @@ export function combatRowBits(person) {
       class: "btn",
       "data-combat-attack": person.id,
       "data-index": String(index),
-    }, `${attack.name} ${signed(attack.hit)} · ${attack.damage}`))));
+      "aria-expanded": aiming?.id === person.id && aiming.index === index ? "true" : "false",
+    }, `${attack.name} ${signed(attack.hit)} · ${attack.damage}${reachRangeText(attack) ? ` · ${reachRangeText(attack)}` : ""}`))));
+    const chosen = aiming?.id === person.id ? person.attacks[aiming.index] : null;
+    if (chosen) bits.push(aimPanel(person, chosen));
   }
+  const move = movementLine(person);
+  if (move) bits.push(move);
   bits.push(h("div", { class: "combat-hit" }, [
     h("input", { type: "number", min: "0", max: "999", inputmode: "numeric", "aria-label": `Damage to ${person.name}`, placeholder: "Dmg", "data-combat-amount": person.id }),
     h("button", { type: "button", class: "btn", "data-combat-damage": person.id }, "Hit"),
@@ -175,18 +236,57 @@ async function fight(body) {
 
 // --- Actions ------------------------------------------------------------------
 
-function rollAttack(person, attack) {
-  const die = d20();
+/**
+ * Rolls, or takes the DM's own dice, for one attack. With a target it says
+ * how far, whether it is in range, and whether it hits that target's AC.
+ */
+function rollAttack(person, attack, { target = null, option = null, typedDie = null, typedDamage = null, mode = "normal" } = {}) {
+  const rolled = typedDie != null ? [typedDie] : mode === "normal" ? [d20()] : [d20(), d20()];
+  const die = rolled.length === 1 ? rolled[0] : mode === "advantage" ? Math.max(...rolled) : Math.min(...rolled);
   const hitTotal = die + attack.hit;
   const formula = parseFormula(attack.damage);
   let damageLine = attack.damage;
-  if (formula) {
+  let damage = null;
+  if (typedDamage != null) {
+    damage = typedDamage;
+    damageLine = `${typedDamage} damage`;
+  } else if (formula) {
     const dice = die === 20 ? critDamage(formula) : formula;
     const result = roll(dice);
+    damage = result.total;
     damageLine = `${result.total} damage (${formulaText(dice)}${die === 20 ? ", crit" : ""})`;
   }
   const tag = die === 20 ? " Natural 20." : die === 1 ? " Natural 1." : "";
-  noteRoll(`${person.name}: ${attack.name} ${hitTotal} to hit (${die}${signed(attack.hit)}), ${damageLine}.${tag}`);
+  const dice = rolled.length > 1 ? `${rolled.join(" and ")}, ${mode}` : `${die}`;
+  const aim = target ? ` vs ${target.name}${option?.feet != null ? ` (${option.feet} ft${BAND_TEXT[option.band] ? `, ${BAND_TEXT[option.band]}` : ""})` : ""}` : "";
+  const hits = target?.ac != null ? (die === 20 || (die !== 1 && hitTotal >= target.ac)) : null;
+  const verdict = hits == null ? "" : hits ? ` Hits AC ${target.ac}.` : ` Misses AC ${target.ac}.`;
+  noteRoll(`${person.name}: ${attack.name}${aim} ${hitTotal} to hit (${dice}${signed(attack.hit)}), ${damageLine}.${tag}${verdict}`);
+  return { die, total: hitTotal, damage, hits };
+}
+
+function strike(form) {
+  const person = find(form.dataset.combatAim);
+  const attack = person?.attacks?.[aiming?.index];
+  if (!person || !attack) return;
+  const room = hooks.room();
+  const targetId = form.elements.target.value;
+  const option = targetId ? targetOptions({ attacker: person, attack, order: hooks.getOrder(), map: room?.map, rule: room?.map?.diagonals, hiddenHeroes: true }).find((item) => item.id === targetId) : null;
+  const die = Number(form.elements.die.value);
+  const damage = form.elements.damage.value.trim() === "" ? null : Number(form.elements.damage.value);
+  const chosen = form.elements.mode.value;
+  const mode = chosen === "auto" ? (option?.disadvantage.length ? "disadvantage" : "normal") : chosen;
+  if (option?.band === "out") noteRoll(`${find(targetId)?.name} looks out of range for ${attack.name}. Rolled anyway: you decide.`, "note");
+  rollAttack(person, attack, {
+    target: targetId ? find(targetId) : null,
+    option,
+    typedDie: Number.isInteger(die) && die >= 1 && die <= 20 ? die : null,
+    typedDamage: Number.isInteger(damage) && damage >= 0 ? damage : null,
+    mode,
+  });
+  aiming = null;
+  aimDraft = {};
+  hooks.refresh?.();
 }
 
 function concentrationRoll(person, taken) {
@@ -329,9 +429,15 @@ async function onClick(event) {
   }
   const attack = target.closest("[data-combat-attack]");
   if (attack) {
-    const person = find(attack.dataset.combatAttack);
-    const chosen = person?.attacks?.[Number(attack.dataset.index)];
-    if (chosen) rollAttack(person, chosen);
+    const index = Number(attack.dataset.index);
+    aiming = aiming?.id === attack.dataset.combatAttack && aiming.index === index ? null : { id: attack.dataset.combatAttack, index };
+    aimDraft = {};
+    hooks.refresh?.();
+    return;
+  }
+  if (target.closest("[data-combat-aim-cancel]")) {
+    aiming = null;
+    hooks.refresh?.();
     return;
   }
   const damage = target.closest("[data-combat-damage]");
@@ -372,6 +478,16 @@ async function onChange(event) {
     if (count) count.textContent = picked.size ? `${picked.size} picked` : "No rows picked";
     return;
   }
+  if (target.name === "hiddenHeroes" && target.closest("[data-combat-aim]")) {
+    showHiddenHeroes = target.checked;
+    hooks.refresh?.();
+    return;
+  }
+  if (target.dataset.combatMoved) {
+    const feet = Math.max(0, Math.min(999, Number(target.value) || 0));
+    await fight({ op: "move-set", id: target.dataset.combatMoved, feet });
+    return;
+  }
   if (target.dataset.combatLegend) {
     const person = find(target.dataset.combatLegend);
     if (!person) return;
@@ -410,6 +526,16 @@ export function bootCombat(next) {
   document.getElementById("dm-quick-form")?.addEventListener("submit", (event) => {
     event.preventDefault();
     void quickAdd(event.target);
+  });
+  module?.addEventListener("input", (event) => {
+    const form = event.target.closest("[data-combat-aim]");
+    if (form && ["target", "die", "damage", "mode"].includes(event.target.name)) aimDraft[event.target.name] = event.target.value;
+  });
+  module?.addEventListener("submit", (event) => {
+    const form = event.target.closest("[data-combat-aim]");
+    if (!form) return;
+    event.preventDefault();
+    strike(form);
   });
   document.getElementById("dm-area-form")?.addEventListener("submit", (event) => {
     event.preventDefault();

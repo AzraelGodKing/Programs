@@ -17,7 +17,7 @@ function words(value, max) {
 }
 
 export function blankMap() {
-  return { on: false, cols: 20, rows: 15, fog: "", tokens: [], image: 0 };
+  return { on: false, cols: 20, rows: 15, fog: "", tokens: [], image: 0, diagonals: "5" };
 }
 
 /** The fog as one character per cell, row by row: "1" is hidden. */
@@ -45,6 +45,8 @@ export function cleanToken(raw, cols, rows) {
   const seat = words(raw.seat, 40);
   if (seat) token.seat = seat;
   if (typeof raw.combatantId === "string" && ROW_ID.test(raw.combatantId)) token.combatantId = raw.combatantId;
+  const elevation = int(raw.elevation, 0, -500, 5000);
+  if (elevation) token.elevation = elevation;
   return token;
 }
 
@@ -64,6 +66,8 @@ export function cleanMap(raw) {
     fog: cleanFog(base.fog, cols, rows),
     tokens: (Array.isArray(base.tokens) ? base.tokens : []).map((token) => cleanToken(token, cols, rows)).filter(Boolean).slice(0, TOKEN_CAP),
     image: int(base.image, 0, 0, Number.MAX_SAFE_INTEGER),
+    // How diagonals count: "5" for every diagonal 5 feet, "5105" for the optional 5/10/5 rule.
+    diagonals: base.diagonals === "5105" ? "5105" : "5",
   };
 }
 

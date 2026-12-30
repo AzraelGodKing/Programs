@@ -1,6 +1,7 @@
 // The shared turn order: one list, hit points, conditions, exhaustion, and death saves.
 
 import { MARKS } from "./marks.js";
+import { cleanReachRange } from "./distance.js";
 
 function int(value, fallback, min, max) {
   const n = Number(value);
@@ -71,8 +72,12 @@ function cleanMonsterBits(item) {
       name: text(attack?.name, 40),
       hit: int(attack?.hit, 0, -10, 30),
       damage: text(attack?.damage, 30),
+      ...cleanReachRange(attack),
     })).filter((attack) => attack.name);
   }
+  // The stat block this row came from, by name, so screens can look up speed and text instead of copying them.
+  const ref = text(item.ref, 80);
+  if (ref) bits.ref = ref;
   if (item.durations && typeof item.durations === "object") {
     const durations = {};
     for (const [mark, rounds] of Object.entries(item.durations)) {
@@ -167,7 +172,7 @@ export function advanceTurn(input, direction = 1, now = Date.now()) {
 export function playerOrder(input, viewer = "player") {
   const order = cleanOrder(input);
   const shown = order.combatants.filter((person) => !person.hidden || (viewer === "player" && person.seat)).map((person) => {
-    const { mods, attacks, legendary, lair, ...rest } = person;
+    const { mods, attacks, legendary, lair, ref, ...rest } = person;
     return rest;
   });
   const activeHidden = order.activeId && !shown.some((person) => person.id === order.activeId);

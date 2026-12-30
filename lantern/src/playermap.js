@@ -42,7 +42,7 @@ async function move(x, y) {
   try {
     const result = await postMap(seat.room, { op: "token-move", id: own.id, x, y });
     if (result.map) map = result.map;
-    say("");
+    say(result.moved ? `You have moved ${result.moved.feet} ft this turn.` : "");
   } catch (error) {
     say(error.message);
   } finally {

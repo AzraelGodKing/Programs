@@ -464,6 +464,14 @@ import { dmPalette } from "../lib/palette.js";
       </div>
     </div>
     <p id="dm-map-hint" class="hint"></p>
+    <label class="inline-field">Your next move is
+      <select id="dm-map-move-kind">
+        <option value="walk">a walk</option>
+        <option value="disengage">a walk after Disengage</option>
+        <option value="teleport">a teleport</option>
+        <option value="forced">forced, like a shove</option>
+      </select>
+    </label>
     <div id="dm-map" role="group" aria-label="Battle map"></div>
     <p id="dm-map-status" class="hint" role="status"></p>
     <details open>
@@ -489,6 +497,13 @@ import { dmPalette } from "../lib/palette.js";
         <label>Squares down <input name="rows" type="number" min="4" max="40" value="15" required></label>
         <button class="btn" type="submit">Resize the grid</button>
       </form>
+      <label>Diagonals
+        <select id="dm-map-diagonals">
+          <option value="5">Every diagonal is 5 ft</option>
+          <option value="5105">5/10/5: every second diagonal is 10 ft</option>
+        </select>
+      </label>
+      <p class="hint">One square is 5 ft. Distance runs between the nearest squares two creatures fill, and height counts too.</p>
       <div class="turn-actions">
         <label class="btn">Choose a map picture <input id="dm-map-image" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
         <button type="button" class="text-btn" id="dm-map-image-clear">Remove the picture</button>

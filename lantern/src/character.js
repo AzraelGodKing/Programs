@@ -908,6 +908,13 @@ export function passiveScore(character, skillId) {
   return 10 + skillBonus(character, skillId);
 }
 
+/** Walking speed in feet from the race, or the custom speed. Unknown is null. */
+export function characterSpeed(input) {
+  const character = cleanCharacter(input);
+  const speed = character.raceId === "custom" ? character.customSpeed : findRace(character.raceId)?.speed;
+  return Number.isInteger(speed) ? speed : null;
+}
+
 export function presentCharacter(input) {
   const character = cleanCharacter(input);
   if (!character.touched) return null;

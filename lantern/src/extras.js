@@ -3,6 +3,7 @@
 // Everything here is plain data so it saves with the night and shares with the DM.
 
 import { STANDARD_SIDES } from "./dice.js";
+import { cleanReachRange } from "./distance.js";
 import { findGear, formatCoin } from "./gear.js";
 import { MARKS } from "./marks.js";
 
@@ -75,7 +76,31 @@ function cleanMacro(raw, index) {
     hit: hit ? formulaText(hit) : "",
     damage: damage ? formulaText(damage) : "",
     ammo: raw.ammo === true,
+    ...cleanReachRange(raw),
   };
+}
+
+// Reach and range of the 2014 Player's Handbook weapons, by catalog id (SRD 5.1).
+// A thrown melee weapon has both.
+export const WEAPON_REACH = {
+  club: { reach: 5 }, dagger: { reach: 5, range: 20, long: 60 }, greatclub: { reach: 5 }, handaxe: { reach: 5, range: 20, long: 60 },
+  javelin: { reach: 5, range: 30, long: 120 }, "light-hammer": { reach: 5, range: 20, long: 60 }, mace: { reach: 5 }, quarterstaff: { reach: 5 },
+  sickle: { reach: 5 }, spear: { reach: 5, range: 20, long: 60 }, "light-crossbow": { range: 80, long: 320 }, dart: { range: 20, long: 60 },
+  shortbow: { range: 80, long: 320 }, sling: { range: 30, long: 120 }, battleaxe: { reach: 5 }, flail: { reach: 5 }, glaive: { reach: 10 },
+  greataxe: { reach: 5 }, greatsword: { reach: 5 }, halberd: { reach: 10 }, lance: { reach: 10 }, longsword: { reach: 5 }, maul: { reach: 5 },
+  morningstar: { reach: 5 }, pike: { reach: 10 }, rapier: { reach: 5 }, scimitar: { reach: 5 }, shortsword: { reach: 5 },
+  trident: { reach: 5, range: 20, long: 60 }, "war-pick": { reach: 5 }, warhammer: { reach: 5 }, whip: { reach: 10 },
+  blowgun: { range: 25, long: 100 }, "hand-crossbow": { range: 30, long: 120 }, "heavy-crossbow": { range: 100, long: 400 },
+  longbow: { range: 150, long: 600 }, net: { range: 5, long: 15 },
+};
+
+/** Reach and range for a saved roll named after a weapon, like "Longbow" or "Dagger (thrown)". Unknown is empty. */
+export function weaponReach(label) {
+  const words = String(label || "").toLowerCase().replace(/\(.*?\)/g, " ").trim().replace(/\s+/g, "-");
+  for (const [id, reach] of Object.entries(WEAPON_REACH)) {
+    if (words === id || words.startsWith(`${id}-`) || words.endsWith(`-${id}`)) return { ...reach };
+  }
+  return {};
 }
 
 function cleanResource(raw, index) {

@@ -160,6 +160,7 @@ import { playerPalette } from "../lib/palette.js";
         <label id="target-field" hidden>Target
           <select id="roll-target" aria-label="Who this roll is aimed at"></select>
         </label>
+        <p id="target-range" class="hint" aria-live="polite"></p>
         <label class="check-line"><input type="checkbox" id="roll-secret"> Secret: only you and the DM see it</label>
       </div>
       <div class="tray-row">
@@ -181,6 +182,13 @@ import { playerPalette } from "../lib/palette.js";
             <label>Damage
               <input name="damage" maxlength="12" placeholder="1d8+3" spellcheck="false">
             </label>
+            <label>Reach, ft
+              <input name="reach" maxlength="3" inputmode="numeric" placeholder="5" spellcheck="false">
+            </label>
+            <label>Range, ft
+              <input name="range" maxlength="9" placeholder="80/320" spellcheck="false">
+            </label>
+            <p class="hint">Leave reach and range empty for a weapon by name, like Longbow, and Lantern fills them in.</p>
             <label class="check-line"><input type="checkbox" name="ammo"> Uses ammo</label>
             <button type="submit" class="btn primary">Save</button>
           </form>
