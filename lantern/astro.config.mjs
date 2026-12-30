@@ -1,9 +1,8 @@
-// Lantern pages are built with Astro (Vue islands, Tailwind v4) into dist/.
+// Lantern pages are built with Astro (Vue islands) into dist/.
 // The table logic in src/ stays plain ES modules: tests and the Worker import it
 // directly, and the build copies it to dist/src so the pages load it unchanged.
 import { defineConfig } from "astro/config";
 import vue from "@astrojs/vue";
-import tailwindcss from "@tailwindcss/vite";
 import { lanternStatic } from "./site/build/static.mjs";
 
 export default defineConfig({
@@ -15,6 +14,5 @@ export default defineConfig({
   build: { format: "file", inlineStylesheets: "never" },
   trailingSlash: "ignore",
   integrations: [vue(), lanternStatic()],
-  vite: { plugins: [tailwindcss()] },
   devToolbar: { enabled: false },
 });

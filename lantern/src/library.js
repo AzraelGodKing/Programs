@@ -47,8 +47,6 @@ function cleanEntries(list, cap = 30) {
     .slice(0, cap);
 }
 
-// --- Formats -----------------------------------------------------------------
-
 function crXp(cr) {
   const key = String(cr || "").trim();
   const row = CR_XP.find(([value]) => value === key);
@@ -168,8 +166,6 @@ export function readLibraryFile(data) {
   throw new Error("That file is not a Lantern library.");
 }
 
-// --- Turning PDF text into lines ---------------------------------------------
-
 /**
  * Groups pdf.js text items into reading lines. Two-column pages are read left
  * column first. Items are { str, x, y, width } with y growing up the page.
@@ -225,8 +221,6 @@ function collectEntries(lines) {
   }
   return entries.map((entry) => ({ name: entry.name, text: entry.text.replace(/\s+/g, " ").replace(/(\w)- (\w)/g, "$1$2").trim() }));
 }
-
-// --- Monsters ----------------------------------------------------------------
 
 const SIZE_LINE = new RegExp(`^(${SIZES.join("|")})\\s+([^,]+?)(?:,\\s*(.+))?$`, "i");
 const FIELD_STARTS = /^(Armor Class|Hit Points|Speed|STR\b|Saving Throws|Skills|Damage|Condition Immunities|Senses|Languages|Challenge|Proficiency Bonus)/i;
@@ -325,8 +319,6 @@ export function parseMonsters(rawLines) {
     .filter(Boolean);
 }
 
-// --- Spells ------------------------------------------------------------------
-
 const SPELL_LEVEL = /^(\d)(?:st|nd|rd|th)[- ]level\s+(\w+)(\s*\(ritual\))?$/i;
 const CANTRIP = /^(\w+)\s+cantrip$/i;
 
@@ -364,8 +356,6 @@ export function parseSpells(rawLines, max = 4000) {
   }).filter(Boolean);
 }
 
-// --- Magic items -------------------------------------------------------------
-
 const ITEM_LINE = new RegExp(`^(Armor|Potion|Ring|Rod|Scroll|Staff|Wand|Weapon|Wondrous item)\\b([^,]*),\\s*(${RARITIES.join("|")})(.*)$`, "i");
 
 export function parseItems(rawLines) {
@@ -386,8 +376,6 @@ export function parseItems(rawLines) {
     });
   }).filter(Boolean);
 }
-
-// --- Characters --------------------------------------------------------------
 
 function keyOf(name) {
   return String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
