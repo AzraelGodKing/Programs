@@ -1633,8 +1633,6 @@ function abilityControl(ability, method) {
   ]);
 }
 
-// --- Ability score modes the DM unlocks. The table rolls and keeps the record.
-
 function rollSettings() {
   return atSharedTable() ? cleanRollSettings(lastRoom?.board?.abilityRolls) : { modes: [], only: false };
 }
@@ -3555,9 +3553,6 @@ function setDeathPip(id, kind, index) {
   renderKit();
 }
 
-// ---------------------------------------------------------------------------
-// Player extras: saved rolls, secret rolls, inspiration rerolls, the fuller pack.
-
 let lastRoll = null;
 let pendingDamage = null;
 // Who the last saved attack was aimed at, so its damage goes to the same creature.
@@ -3845,8 +3840,6 @@ function aimFor(macro) {
   return option || null;
 }
 
-// --- Pack: portrait, color, damage and healing, conditions, abilities, resources, slots.
-
 function paintPortrait(character) {
   const mount = document.getElementById("kit-portrait");
   if (!mount) return;
@@ -4112,8 +4105,6 @@ function longRest() {
   renderCombat();
 }
 
-// --- Inventory: weight, ammo, potions, magic items, level up.
-
 function paintWeight(character) {
   const node = document.getElementById("kit-weight");
   if (!node) return;
@@ -4330,9 +4321,6 @@ function extraChange(target) {
   }
   return false;
 }
-
-// ---------------------------------------------------------------------------
-// The shared table: your turn, the party board, chat extras, help, X-card.
 
 let lastRoom = null;
 let lastRollKey = "";
@@ -4583,8 +4571,6 @@ async function endMyTurn() {
   }
 }
 
-// --- Help: another player's next d20 has advantage.
-
 function paintHelp(helps) {
   const seat = loadSeat();
   const mine = (helps || []).find((help) => help.to === seat.name && !usedHelps.has(help.id));
@@ -4625,8 +4611,6 @@ async function boardOp(body, success) {
     return null;
   }
 }
-
-// --- The party board.
 
 function seatNames() {
   return (lastRoom?.players || []).map((player) => player.name);
@@ -4742,8 +4726,6 @@ function nextIcs() {
   const seat = loadSeat();
   downloadText(icsFor(when, `${location.origin}/player.html?room=${seat.room}`), "lantern-next-session.ics", "text/calendar");
 }
-
-// --- Rewards, handouts, and the world, from the DM.
 
 let giftBusy = false;
 
@@ -4952,8 +4934,6 @@ async function moveCoin(op, cp) {
   renderKit();
   if (lastRoom?.board) paintBoard(lastRoom.board);
 }
-
-// --- Chat: voice, typing, mentions, and the table's rolls.
 
 function roomColors(players) {
   const colors = {};
@@ -5194,9 +5174,6 @@ function boardInput(target) {
   return false;
 }
 
-// ---------------------------------------------------------------------------
-// Session recap: the table's talk and rolls in one scroll.
-
 function recapEntries(room, hours) {
   const since = Date.now() - hours * 60 * 60 * 1000;
   const talk = (room?.messages || []).filter((message) => message.at >= since).map((message) => ({
@@ -5253,9 +5230,6 @@ async function copyRecap() {
     setText(document.getElementById("recap-status"), "This browser would not copy. Select the list and copy it by hand.");
   }
 }
-
-// ---------------------------------------------------------------------------
-// Spellbook and magic items read from a PDF or a Lantern file.
 
 const SPELL_ORDINAL = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 

@@ -35,8 +35,6 @@ function filled(form, name, value) {
   if (field && document.activeElement !== field) field.value = value;
 }
 
-// --- Layouts ------------------------------------------------------------------
-
 const DEFAULT_LAYOUTS = [
   { name: "Combat", module: "order", feed: "rolls" },
   { name: "Roleplay", module: "story", feed: "table" },
@@ -68,8 +66,6 @@ function saveLayout(name, module, feed) {
   try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(list.slice(-6))); } catch { /* kept for this page */ }
   paintLayouts();
 }
-
-// --- Painting -----------------------------------------------------------------
 
 function paintSpotlight(room) {
   const mount = document.getElementById("dm-spotlight");
@@ -174,8 +170,6 @@ export function paintTableModule(room) {
   paintRolls(room);
 }
 
-// --- Actions ------------------------------------------------------------------
-
 async function sessionStart() {
   const room = hooks.room();
   const recap = document.getElementById("dm-recap")?.value.trim();
@@ -220,8 +214,6 @@ async function seatAction(op, name) {
     }
   }
 }
-
-// --- Spectator link and the Discord recap -----------------------------------------
 
 async function watchLink() {
   const result = await board({ op: "watch-link" });

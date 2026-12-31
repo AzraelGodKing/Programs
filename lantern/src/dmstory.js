@@ -96,8 +96,6 @@ export function replaceStory(next) {
   paintStory();
 }
 
-// --- Painting -----------------------------------------------------------------
-
 function paintBoxes() {
   const mount = document.getElementById("dm-boxes");
   if (!mount) return;
@@ -256,8 +254,6 @@ export function paintStoryRoom(room) {
   if (!document.getElementById("module-story")?.open) return;
   paintBoard(room);
 }
-
-// --- Actions ------------------------------------------------------------------
 
 async function board(body, done = "") {
   try {

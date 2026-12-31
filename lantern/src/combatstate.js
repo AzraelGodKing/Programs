@@ -61,7 +61,7 @@ function damageFromEvent(event, since) {
 }
 
 /** Builds the card when a fight ends, from where it started and where it stands now. */
-export function fightSummary(fight, order, { now = Date.now(), events = [], map = null } = {}) {
+function fightSummary(fight, order, { now = Date.now(), events = [], map = null } = {}) {
   const hits = [...fight.hits, ...events.map((event) => damageFromEvent(event, fight.at)).filter(Boolean)]
     .sort((a, b) => b.amount - a.amount).slice(0, 3);
   // A row already at 0 when the fight began did not go down in this one.
@@ -79,7 +79,7 @@ export function fightSummary(fight, order, { now = Date.now(), events = [], map 
 }
 
 /** Conditions that take away actions and reactions (2014 rules). A row at 0 hit points counts too. */
-export const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
+const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
 
 export function incapacitated(person) {
   if (!person) return "";

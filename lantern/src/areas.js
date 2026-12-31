@@ -4,8 +4,8 @@
 // A cone and a line start at the caster's square and leave it out; a sphere
 // is centered on its square; a cube grows from its square toward the aim.
 
-export const AREA_SHAPES = ["sphere", "cube", "cone", "line"];
-export const AREA_TEXT = { sphere: "radius", cube: "cube", cone: "cone", line: "line" };
+const AREA_SHAPES = ["sphere", "cube", "cone", "line"];
+const AREA_TEXT = { sphere: "radius", cube: "cube", cone: "cone", line: "line" };
 const CONE_COS = Math.cos(Math.atan(0.5)) - 1e-9;
 const EPSILON = 1e-9;
 

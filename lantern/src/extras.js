@@ -82,7 +82,7 @@ function cleanMacro(raw, index) {
 
 // Reach and range of the 2014 Player's Handbook weapons, by catalog id (SRD 5.1).
 // A thrown melee weapon has both.
-export const WEAPON_REACH = {
+const WEAPON_REACH = {
   club: { reach: 5 }, dagger: { reach: 5, range: 20, long: 60 }, greatclub: { reach: 5 }, handaxe: { reach: 5, range: 20, long: 60 },
   javelin: { reach: 5, range: 30, long: 120 }, "light-hammer": { reach: 5, range: 20, long: 60 }, mace: { reach: 5 }, quarterstaff: { reach: 5 },
   sickle: { reach: 5 }, spear: { reach: 5, range: 20, long: 60 }, "light-crossbow": { range: 80, long: 320 }, dart: { range: 20, long: 60 },
