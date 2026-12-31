@@ -7,8 +7,8 @@ import { distanceFeet, tokenOf } from "./distance.js";
 import { incapacitated } from "./combatstate.js";
 import { DM_NAME } from "./names.js";
 
-export const PROMPT_CAP = 30;
-export const PROMPT_KINDS = ["opportunity", "shield", "legendary", "resistance"];
+const PROMPT_CAP = 30;
+const PROMPT_KINDS = ["opportunity", "shield", "legendary", "resistance"];
 const STATUSES = ["pending", "yes", "no", "expired", "skipped"];
 const ID = /^[a-f0-9]{16}$/;
 const ROW = /^[A-Za-z0-9-]{1,80}$/;
@@ -20,10 +20,6 @@ function text(value, max) {
 function int(value, fallback, min, max) {
   const n = Number(value);
   return Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : fallback;
-}
-
-export function blankPromptSettings() {
-  return { on: true, seconds: 30, quiet: {} };
 }
 
 /** Prompts a player can choose not to be asked about. */
@@ -136,16 +132,14 @@ export function promptsFor(prompts, who) {
   return prompts.filter((prompt) => prompt.to.toLowerCase() === name).map(({ held, ...prompt }) => prompt);
 }
 
-export function expiry(settings, now) {
+function expiry(settings, now) {
   return settings.seconds ? now + settings.seconds * 1000 : 0;
 }
-
-// --- Opportunity attacks ------------------------------------------------------
 
 const MELEE_DEFAULT = { name: "Unarmed strike", reach: 5 };
 
 /** Melee options for a reactor: a creature's attacks with reach, or a hero's saved rolls with reach, or an unarmed strike. */
-export function meleeOptions(person, macros = []) {
+function meleeOptions(person, macros = []) {
   if (person.seat) {
     const melee = macros.filter((macro) => macro?.reach > 0).map((macro) => ({ name: macro.label, reach: macro.reach }));
     return melee.length ? melee : [MELEE_DEFAULT];
@@ -201,8 +195,6 @@ export function opportunityPrompt({ id, reactor, options, mover, from, now, sett
     expiresAt: expiry(settings, now),
   });
 }
-
-// --- Shield -------------------------------------------------------------------
 
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 
@@ -261,8 +253,6 @@ export function landHeld(order, prompt, bonus = 0) {
   return `${held.attack} hits ${target.name} for ${held.damage}, now ${target.hp}/${target.maxHp}.${concentration}`;
 }
 
-// --- Legendary Resistance -----------------------------------------------------
-
 /** After a failed save: ask the DM whether the creature uses Legendary Resistance. `refund` is the damage that success would take back. */
 export function resistancePrompt({ id, person, left, save, total, refund, keep = "", now, settings }) {
   return cleanPrompt({
@@ -279,8 +269,6 @@ export function resistancePrompt({ id, person, left, save, total, refund, keep =
     expiresAt: expiry(settings, now),
   });
 }
-
-// --- Legendary actions --------------------------------------------------------
 
 /** "Wing Attack (Costs 2 Actions)" is 2; anything else is 1. */
 export function legendaryCost(name = "", body = "") {

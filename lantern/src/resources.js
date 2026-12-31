@@ -99,14 +99,6 @@ export function rollRecharges(person, rollD6) {
   return lines;
 }
 
-/** Spends or gives back one use by index; the DM can set any counter by hand. */
-export function setUse(person, index, left) {
-  const use = person?.uses?.[index];
-  if (!use) return false;
-  use.left = Math.max(0, Math.min(use.max, Math.floor(Number(left)) || 0));
-  return true;
-}
-
 export function resistanceLeft(person) {
   const use = (person?.uses || []).find((item) => item.resist);
   return use ? use.left : 0;

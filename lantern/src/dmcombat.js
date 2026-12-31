@@ -53,8 +53,6 @@ export function knownMonsters() {
   return [...fromLib, ...SRD_MONSTERS.filter((monster) => !names.has(monster.name.toLowerCase()))];
 }
 
-// --- The DM's own roll log ----------------------------------------------------
-
 function logKey() {
   return `${LOG_KEY}.${hooks?.code() || "none"}`;
 }
@@ -86,8 +84,6 @@ function paintLog() {
     ]))
     : [h("p", { class: "empty" }, "Monster attacks, saves, and round reminders land here. Only you see them.")]));
 }
-
-// --- Rows ---------------------------------------------------------------------
 
 function find(id) {
   return hooks.getOrder().combatants.find((person) => person.id === id);
@@ -287,8 +283,6 @@ async function fight(body) {
   }
 }
 
-// --- Undo ---------------------------------------------------------------------
-
 /** Notes how the fight stands before one of the DM's steps, so Undo can put it back. */
 export function remember(label) {
   if (!hooks) return;
@@ -364,8 +358,6 @@ export function pickRows(ids) {
   if (count) count.textContent = picked.size ? `${picked.size} picked` : "No rows picked";
   hooks?.refresh?.();
 }
-
-// --- Actions ------------------------------------------------------------------
 
 /**
  * Rolls, or takes the DM's own dice, for one attack. With a target it says
@@ -868,8 +860,6 @@ export function bootCombat(next) {
   document.getElementById("dm-legend-dock")?.addEventListener("click", (event) => { void onPromptClick(event); });
   setInterval(paintTimer, 1000);
 }
-
-// --- Prompts --------------------------------------------------------------------
 
 const loggedPrompts = new Set();
 // Turns whose notes (lair, recharge rolls) are already in the log, by when they started.
