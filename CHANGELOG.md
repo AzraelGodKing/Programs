@@ -54,6 +54,7 @@
 
 ### Changed
 
+- The Grocery List PC runner image installs Android SDK platform 37.2 and build-tools 36.0.0 instead of platform 35, matching the app's compileSdk and AGP 9.5.
 - AutoClicker runs on .NET 10. .NET 8 reached end of support on November 10, 2026.
 - AutoClicker has unit tests for settings loading (legacy fields, clamping, presets) and position jitter, and CI runs them. Pushing a tag such as `autoclicker-v1.2.0` publishes a GitHub Release with a zipped single-file exe.
 - Grocery List keeps the Claude API key encrypted with a key held in the Android Keystore. A key saved by an older version is encrypted the first time the app reads it, and the plain copy is removed.

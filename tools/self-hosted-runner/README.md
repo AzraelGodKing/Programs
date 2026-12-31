@@ -6,7 +6,7 @@ unregisters itself and the container is deleted.
 
 ## Parts
 
-- `Dockerfile`: the official GitHub runner image plus JDK 17 and the Android SDK (platform 35).
+- `Dockerfile`: the official GitHub runner image plus JDK 17 and the Android SDK (platform 37.2 and build-tools 36.0.0, matching Grocery List's compileSdk and AGP 9.5).
 - `watch-runners.ps1`: polls the repo every 20 seconds. For each queued job labelled
   `grocery-pc` it asks GitHub for a one-time (JIT) runner config and starts a container with it.
   It uses the `gh` CLI login, so no token is stored.
