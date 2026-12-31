@@ -1,5 +1,6 @@
 # Ephemeral GitHub Actions runner for the Grocery List Android build.
 # Official runner image + JDK 17 + Android SDK, so jobs don't need to download them each run.
+# Platform 37.2 matches grocery-list compileSdk; build-tools 36.0.0 is AGP 9.5.3's default.
 FROM ghcr.io/actions/actions-runner:latest
 
 USER root
@@ -19,7 +20,7 @@ RUN mkdir -p $ANDROID_HOME/cmdline-tools \
  && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest \
  && rm /tmp/tools.zip \
  && yes | sdkmanager --licenses > /dev/null \
- && sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" > /dev/null \
+ && sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null \
  && chown -R runner:runner $ANDROID_HOME
 
 USER runner
