@@ -34,8 +34,6 @@ object SharedReel {
     /** The link without "https://", so the Claude API doesn't spend a web fetch on a page it can't open. */
     fun displayLink(link: String): String = link.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "")
 
-    // --- Reading the page ---
-
     /** What a reel's page says about itself. Fields are "" when missing. */
     data class PageInfo(val title: String = "", val description: String = "", val postText: String = "") {
         /** The best caption found, or "" when the page only had Facebook's sign-in boilerplate. */
@@ -144,8 +142,6 @@ object SharedReel {
         return out.toString()
     }
 
-    // --- Reading the page in the app (signed in, with comments) ---
-
     /** Facebook's buttons and labels, which show up as lines of their own in the page text. */
     private val uiLines = setOf(
         "like", "liked", "reply", "share", "send", "comment", "comments", "follow", "following", "see more",
@@ -182,8 +178,6 @@ object SharedReel {
         }
         return out.joinToString("\n")
     }
-
-    // --- Asking the AI ---
 
     private val REQUEST_LINK = Regex("^Reel: (\\S+)$", RegexOption.MULTILINE)
 
