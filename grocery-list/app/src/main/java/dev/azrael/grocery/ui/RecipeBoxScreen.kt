@@ -94,7 +94,7 @@ private fun toBuy(recipe: Recipe, servings: Int, onHand: Map<String, Pantry.OnHa
         .filter { !Pantry.check(it, onHand).covered }
 
 /** The Cabinet as recipe matching sees it. */
-fun onHandOf(cabinet: List<CabinetItem>?): Map<String, Pantry.OnHand> =
+private fun onHandOf(cabinet: List<CabinetItem>?): Map<String, Pantry.OnHand> =
     Pantry.index(cabinet.orEmpty().map { Pantry.OnHand(it.key, it.quantity, it.unit) })
 
 private fun displayName(context: Context, uri: Uri): String =
@@ -536,7 +536,7 @@ private fun RecipeDetail(
 
 /** New or edited recipe: a name, how many it serves, and the text with its ingredients. */
 @Composable
-fun RecipeEditDialog(
+private fun RecipeEditDialog(
     initial: Recipe?,
     onDismiss: () -> Unit,
     onSave: (title: String, servings: Int, text: String) -> Unit,
